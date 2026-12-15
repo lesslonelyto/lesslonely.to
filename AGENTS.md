@@ -4,7 +4,7 @@
 
 Monorepo for **One Less Lonely Winter** (`lesslonely.to`), a Toronto community event calendar and related tooling. Uses Bun workspaces (`bun@1.4.5`) and Node.js (`>=22.18`, pinned to `22.23.5` in `mise.toml`):
 
-- `apps/web` (`@lesslonely/web`) — Next.js 16.5 App Router calendar site, host directory, and private Vercel schedule route (`/api/sync`).
+- `apps/web` (`@lesslonely/web`) — Next.js 16.5 App Router calendar site, host directory, private Vercel schedule route (`/api/sync`), and Tally/Resend follow-up webhook (`/webhooks/get-involved-form-submission`).
 - `packages/db` (`@lesslonely/db`) — Prisma 7 schema, PostgreSQL migrations, generated client, and DB connection singleton.
 - `packages/notion` (`@lesslonely/notion`) — Declarative Notion schema contract, live drift validator, and one-way Notion-to-PostgreSQL importer.
 - `tooling/` — Local infrastructure helpers (e.g., Podman PostgreSQL 18.7 script).
@@ -61,7 +61,8 @@ bun run notion:sync             # Run one-way Notion -> PostgreSQL sync directly
 - **Never edit applied Prisma migrations:** Any change to `packages/db/prisma/schema.prisma` must include a new migration under `packages/db/prisma/migrations/` (enforced by CI).
 - **Keep Notion contract and sync in lockstep:** `packages/notion/src/contract.ts` is the single source of truth for Notion source IDs, property IDs/types, and approved category colors (`NOTION_CATEGORY_COLORS`). Update contract, sync, tests, and `apps/web/app/globals.css` together.
 - **Investigation before edits on diagnosis questions:** When asked "why" something failed, explain the cause and evidence before making changes unless a fix was explicitly requested.
-- **Credentials and environment safety:** Keep secrets in gitignored `.env.local`, GitHub Actions secrets, or scoped Vercel environment variables. Never commit credentials or point local commands at Production without explicit confirmation.
+- **Low-overhead Neon dev branches for feature work:** When a contributor with Neon access starts feature or schema work locally, proactively offer to create a task-named Neon dev branch (`dev-<handle>-<feature-slug>` via `neonctl`), wire its pooled `DATABASE_URL` and direct `DIRECT_URL` into gitignored `.env.local`, track the branch for the task, and offer to delete/clean it up once the PR merges (see [docs/runbooks/development.md](docs/runbooks/development.md)). Always confirm before creating/deleting remote branches or editing `.env.local`.
+- **Credentials and environment safety:** Keep secrets in gitignored `.env.local`, GitHub Actions secrets, or scoped Vercel environment variables. Never commit credentials or point local commands at Production ([lesslonely.to](https://lesslonely.to)) without explicit confirmation.
 
 ## Completion And Permissions
 

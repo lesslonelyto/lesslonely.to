@@ -30,6 +30,10 @@ Both `apps/web/next.config.mjs`, `packages/db/prisma.config.ts`, and root CLI sc
 | `NOTION_TOKEN`          | `notion:schema`, `notion:schema:check`, `notion:sync`, `/api/sync` | Notion internal integration token with **Read content** access to Events, Event Series, and Hosts.                |
 | `NOTION_DATABASE_ID`    | `notion:schema`                                                    | Optional; used only for single-database schema inspection.                                                        |
 | `NOTION_DATA_SOURCE_ID` | `notion:schema`                                                    | Optional; disambiguates multi-source Notion databases during inspection.                                          |
+| `NEON_API_KEY`          | `neonctl` (optional)                                               | Optional if using `neonctl auth` interactively; needed for non-interactive Neon dev branch automation.            |
+| `NEON_PROJECT_ID`       | `neonctl` (optional)                                               | Optional; pins the Neon project for `neonctl` (or run `neonctl set-context --project-id <id>` once).              |
+| `TALLY_WEBHOOK_SECRET`  | `/webhooks/get-involved-form-submission`                           | Optional locally; Tally HMAC signing secret for Get Involved follow-up emails.                                    |
+| `RESEND_API_KEY`        | `/webhooks/get-involved-form-submission`                           | Optional locally; sending-enabled Resend API key for template `get-involved-follow-up`.                           |
 
 ## Database Setup (Choose One)
 
@@ -39,18 +43,32 @@ Both Neon and local containers use PostgreSQL 18.7. (`bun run check:all` and `bu
 
 If you have access to the project's Neon organization, a personal copy-on-write dev branch gives you exact Postgres 18.7 parity with **zero local Docker/Podman overhead**:
 
-1. Create a personal dev branch (using `neonctl`, pinned in `mise.toml`):
+1. Authenticate `neonctl` once (either interactive OAuth via `mise exec -- neonctl auth`, or export `NEON_API_KEY` + optional `NEON_PROJECT_ID` in your shell/dotfiles):
    ```sh
-   mise exec -- neonctl branches create --name dev-<your-name>
+   mise exec -- neonctl auth
+   mise exec -- neonctl set-context --project-id <project-id>
    ```
-2. Copy your dev branch's **pooled** connection string into `DATABASE_URL` and its **direct** connection string into `DIRECT_URL` in root `.env.local`.
-3. Verify the connection and migration status:
+2. Create a task-scoped branch named `dev-<handle>-<feature-slug>` (for example `dev-monty-price-filter`) off `staging`:
+   ```sh
+   BRANCH="dev-<handle>-<feature-slug>"
+   mise exec -- neonctl branches create --name "$BRANCH" --parent staging
+   ```
+3. Fetch the branch's **pooled** (`DATABASE_URL`) and **direct** (`DIRECT_URL`) URLs into root `.env.local`:
+   ```sh
+   mise exec -- neonctl connection-string "$BRANCH" --pooled
+   mise exec -- neonctl connection-string "$BRANCH"
+   ```
+4. Verify the connection and migration status:
    ```sh
    bun run db:check
    bun run db:migrate:status
    ```
+5. **Cleanup after PR merge:** Delete the disposable dev branch so stale branches don't accumulate:
+   ```sh
+   mise exec -- neonctl branches delete "$BRANCH"
+   ```
 
-> **Safety rule:** Never point `.env.local` at the Production or Staging Neon branch — always use your own disposable `dev-<name>` branch. (`bun run notion:bootstrap` refuses non-local hosts by default unless `--allow-remote` is explicitly passed.)
+> **Safety rule:** Never point `.env.local` at the Production or Staging Neon branch — always use your own disposable `dev-<handle>-<feature-slug>` branch. (`bun run notion:bootstrap` refuses non-local hosts by default unless `--allow-remote` is explicitly passed.)
 
 ### Option B: Local PostgreSQL 18.7 (For External Contributors / Offline Dev)
 
@@ -140,3 +158,11 @@ bun run notion:sync
 ```
 
 `notion:sync` reads all three sources, validates every mapped property ID and type, upserts records atomically into `DATABASE_URL`, and sets `hasNotionPage = false` on rows absent from Notion (including local test fixtures).
+
+## Get Involved Form Follow-Up Webhook
+
+Set `TALLY_WEBHOOK_SECRET` and a sending-enabled `RESEND_API_KEY` in `.env.local` for local testing and in the Vercel Production environment before deploying. Publish the Resend template with alias `get-involved-follow-up`, a sender on a verified domain, and a subject. The Tally form needs one required field labeled `Name` and one required Email block; `apps/web/app/webhooks/get-involved-form-submission/route.ts` sends to that address and passes `Name` as `respondentName`.
+
+In the published Tally form, open **Integrations -> Webhooks -> Connect**, set the endpoint URL to `https://lesslonely.to/webhooks/get-involved-form-submission`, paste `TALLY_WEBHOOK_SECRET` into **Add a signing secret**, and leave custom HTTP headers blank ([Tally webhook setup](https://tally.so/help/webhooks)).
+
+To test before deploying, run `bun run dev` and `ngrok http 3000` in separate terminals, point Tally at `<ngrok-https-url>/webhooks/get-involved-form-submission`, submit with your own email, and verify HTTP `204` in Tally's events log plus the personalized email in your inbox ([ngrok webhook testing](https://ngrok.com/docs/share-localhost/webhooks)). Update Tally back to the production URL after deploying.

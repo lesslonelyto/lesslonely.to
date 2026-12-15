@@ -5,7 +5,7 @@ A Toronto event calendar and project monorepo for **One Less Lonely Winter**.
 > For agent-oriented commands, repo rules, and deeper project docs, see
 > [AGENTS.md](./AGENTS.md).
 
-Production is at [lesslonelyto.vercel.app](https://lesslonelyto.vercel.app). Vercel deploys `main` to Production, `staging` to Staging, and pull requests to Preview environments from [GitHub](https://github.com/lesslonelyto/lesslonely.to). The previous static site is preserved in Git history.
+Production is at [lesslonely.to](https://lesslonely.to). Vercel deploys `main` to Production, `staging` to Staging, and pull requests to Preview environments from [GitHub](https://github.com/lesslonelyto/lesslonely.to). The previous static site is preserved in Git history.
 
 ## Repository Layout
 

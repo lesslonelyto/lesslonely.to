@@ -4,11 +4,11 @@ This runbook covers the Vercel monorepo setup, safe promotion from PR Preview ->
 
 ## Environment Topology
 
-| Environment    | Git Source       | Vercel Target                                 | Database (Neon)                  | `NOTION_TOKEN`                                |
-| -------------- | ---------------- | --------------------------------------------- | -------------------------------- | --------------------------------------------- |
-| **Preview**    | Any PR branch    | Vercel Preview                                | Disposable / Preview Neon branch | Optional Preview-only read-only token         |
-| **Staging**    | `staging` branch | Vercel Custom Environment (`staging`)         | Dedicated Staging Neon branch/DB | Read-only Notion token (scoped to Staging)    |
-| **Production** | `main` branch    | Vercel Production (`lesslonelyto.vercel.app`) | Production Neon DB               | Read-only Notion token (scoped to Production) |
+| Environment    | Git Source       | Vercel Target                         | Database (Neon)                  | `NOTION_TOKEN`                                |
+| -------------- | ---------------- | ------------------------------------- | -------------------------------- | --------------------------------------------- |
+| **Preview**    | Any PR branch    | Vercel Preview                        | Disposable / Preview Neon branch | Optional Preview-only read-only token         |
+| **Staging**    | `staging` branch | Vercel Custom Environment (`staging`) | Dedicated Staging Neon branch/DB | Read-only Notion token (scoped to Staging)    |
+| **Production** | `main` branch    | Vercel Production (`lesslonely.to`)   | Production Neon DB               | Read-only Notion token (scoped to Production) |
 
 **Rule:** Never share a database between Preview, Staging, and Production. Vercel runs `bun run build && bun run prisma:migrate:deploy` (`apps/web/vercel.json`) on every deploy, so sharing a database would allow a Preview PR migration to alter Staging or Production.
 
