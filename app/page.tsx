@@ -19,26 +19,51 @@ import { torontoDateTime, torontoStartOfDay } from "@/lib/toronto"
 import { Calendar04Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { groupBy, sortBy } from "lodash-es"
+import type { Metadata, ResolvingMetadata } from "next"
 import Link from "next/link"
+import { cache } from "react"
 import invariant from "tiny-invariant"
 import { EventCategoryFilter } from "./event-category-filter"
 import { EventItem } from "./event-item"
 
 export const dynamic = "force-dynamic"
 
-export default async function HomePage({ searchParams }: PageProps<"/">) {
-  const { category } = await searchParams
-  const categoryId =
-    typeof category === "string" && category && !category.includes("\0")
-      ? category
-      : null
-  const today = torontoStartOfDay()
-  const tomorrow = today.plus({ days: 1 })
-  const db = database()
-  const categoriesQuery = db.eventCategory.findMany({
+const getCategories = cache(() =>
+  database().eventCategory.findMany({
     select: { notionId: true, name: true, color: true },
     orderBy: [{ name: "asc" }, { notionId: "asc" }],
   })
+)
+
+function getCategoryId(category: string | string[] | undefined) {
+  return typeof category === "string" && category && !category.includes("\0")
+    ? category
+    : null
+}
+
+export async function generateMetadata(
+  { searchParams }: PageProps<"/">,
+  parent: ResolvingMetadata
+): Promise<Metadata> {
+  const categoryId = getCategoryId((await searchParams).category)
+  if (!categoryId) return {}
+
+  const categories = await getCategories()
+  const category = categories.find(({ notionId }) => notionId === categoryId)
+  if (!category) return {}
+
+  const siteTitle = (await parent).title?.absolute
+  return {
+    title: siteTitle ? `${category.name} | ${siteTitle}` : category.name,
+  }
+}
+
+export default async function HomePage({ searchParams }: PageProps<"/">) {
+  const categoryId = getCategoryId((await searchParams).category)
+  const today = torontoStartOfDay()
+  const tomorrow = today.plus({ days: 1 })
+  const db = database()
+  const categoriesQuery = getCategories()
   const eventsQuery = db.event.findMany({
     where: {
       hasNotionPage: true,
