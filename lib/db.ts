@@ -1,0 +1,18 @@
+import assert from "node:assert/strict"
+import { PrismaPg } from "@prisma/adapter-pg"
+import { PrismaClient } from "../generated/prisma/client.ts"
+
+const processGlobal = globalThis as typeof globalThis & {
+  calendarDatabase?: PrismaClient
+}
+
+export function database() {
+  assert(process.env.DATABASE_URL, "DATABASE_URL is required.")
+  processGlobal.calendarDatabase ??= new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString: process.env.DATABASE_URL,
+      connectionTimeoutMillis: 5000,
+    }),
+  })
+  return processGlobal.calendarDatabase
+}

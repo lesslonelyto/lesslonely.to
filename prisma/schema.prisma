@@ -1,0 +1,73 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Event {
+  notionId      String   @id @db.Uuid
+  editedAt      DateTime @db.Timestamptz
+  hasNotionPage Boolean  @default(true)
+
+  name           String
+  description    String
+  type           String?
+  url            String?
+  coverImageUrls String[]  @default([])
+  place          Json?
+  priceMin       Decimal?  @db.Decimal
+  priceMax       Decimal?  @db.Decimal
+  startsAt       DateTime? @db.Timestamptz
+  endsAt         DateTime? @db.Timestamptz
+  timeZone       String?
+
+  seriesId   String?         @db.Uuid
+  series     EventSeries?    @relation(fields: [seriesId], references: [notionId], onDelete: SetNull)
+  hosts      Host[]
+  categories EventCategory[]
+
+  @@index([seriesId])
+  @@index([hasNotionPage])
+}
+
+model EventCategory {
+  notionId String  @id
+  name     String
+  color    String
+  events   Event[]
+}
+
+model EventSeries {
+  notionId      String   @id @db.Uuid
+  editedAt      DateTime @db.Timestamptz
+  hasNotionPage Boolean  @default(true)
+  name          String
+
+  events Event[]
+  hosts  Host[]
+
+  @@index([hasNotionPage])
+}
+
+model Host {
+  notionId      String   @id @db.Uuid
+  editedAt      DateTime @db.Timestamptz
+  hasNotionPage Boolean  @default(true)
+  name          String
+  type          String?
+
+  description        String   @default("")
+  instagramUrl       String?
+  lumaCalendarUrl    String?
+  websiteUrl         String?
+  displayPictureUrls String[] @default([])
+
+  events Event[]
+  series EventSeries[]
+
+  @@index([hasNotionPage])
+}

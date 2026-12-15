@@ -1,0 +1,26 @@
+[tools]
+bun = "1.4.5"
+node = "22.23.5"
+"npm:neonctl" = "9.15.3"
+"npm:vercel" = "68.9.0"
+
+[tasks.dev]
+description = "Start local PostgreSQL and Next.js in parallel"
+depends = ["postgres", "dev:next"]
+
+[tasks."dev:next"]
+hide = true
+run = "bun dev"
+
+[tasks.deploy]
+description = "Deploy the site to Vercel production"
+run = "bun run deploy"
+
+[tasks.shadcn]
+description = "Run the project shadcn CLI"
+run = "bun run shadcn"
+
+[tasks.postgres]
+alias = "pg"
+description = "Start the local PostgreSQL container"
+run = "sh scripts/postgres.sh"

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Public images in Next.js</title>
+  <link rel="stylesheet" href="../assets/lesson.css" />
+  <main>
+    <h1>Public images in Next.js</h1>
+    <dl>
+      <dt>File on disk</dt>
+      <dd><code>public/brand/logo.svg</code></dd>
+      <dt>Browser URL</dt>
+      <dd><code>/brand/logo.svg</code></dd>
+      <dt>Homepage placement</dt>
+      <dd>
+        Inside <code>app/page.tsx</code>’s <code>&lt;main&gt;</code>, directly
+        above the events.
+      </dd>
+      <dt>Image props</dt>
+      <dd>
+        Use the URL for <code>src</code>, the brand name for <code>alt</code>,
+        and matching dimensions for this square SVG.
+      </dd>
+    </dl>
+    <p>
+      <a href="../lessons/0001-add-the-homepage-logo.html"
+        >Practice adding the logo</a
+      >
+    </p>
+    <p>
+      <a
+        href="https://nextjs.org/docs/app/api-reference/file-conventions/public-folder"
+        >Next.js public folder guide</a
+      >
+      ·
+      <a href="https://nextjs.org/docs/app/api-reference/components/image"
+        >Next.js Image reference</a
+      >
+    </p>
+  </main>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Add the homepage logo</title>
+  <link rel="stylesheet" href="../assets/lesson.css" />
+  <main>
+    <h1>Add the homepage logo</h1>
+    <p>
+      In two minutes, put the One Less Lonely Winter logo above the event list.
+    </p>
+    <p>
+      Next.js serves the contents of <code>public/</code> from the root URL.
+      Your file, <code>public/brand/logo.svg</code>, is available at
+      <code>/brand/logo.svg</code>.
+      <a
+        href="https://nextjs.org/docs/app/api-reference/file-conventions/public-folder"
+        >Next.js public folder guide</a
+      >
+    </p>
+    <h2>Make the edit</h2>
+    <ol>
+      <li>
+        Add this import at the top of <code>app/page.tsx</code>.
+        <pre><code>import Image from "next/image"</code></pre>
+      </li>
+      <li>
+        Inside <code>&lt;main&gt;</code>, paste this immediately above
+        <code>&lt;ItemGroup aria-label="Events"&gt;</code>.
+        <pre><code>&lt;Image
+  src="/brand/logo.svg"
+  alt="One Less Lonely Winter"
+  width={120}
+  height={120}
+  className="mx-auto mb-6"
+/&gt;</code></pre>
+      </li>
+      <li>
+        Save and reload the homepage in your local preview. Look for a centered
+        logo above the list. Try changing both dimensions to <code>96</code> and
+        see how the logo shrinks while keeping its square proportions.
+      </li>
+    </ol>
+    <p>
+      <code>mx-auto</code> centers the image and <code>mb-6</code> adds space
+      below it. The <code>alt</code> text provides the name for someone who
+      cannot see the logo.
+      <a href="https://nextjs.org/docs/app/api-reference/components/image"
+        >Next.js Image reference</a
+      >
+    </p>
+    <h2>Try it from memory</h2>
+    <form id="practice">
+      <label for="url"
+        >What URL serves <code>public/brand/icon.svg</code>?</label
+      ><br />
+      <input id="url" required autocomplete="off" spellcheck="false" />
+      <button>Check</button>
+      <p id="feedback" role="status"></p>
+    </form>
+    <p>
+      Keep the
+      <a href="../reference/public-images.html"
+        >public images quick reference</a
+      >
+      handy. Ask me a follow-up if the image is missing or you want to change
+      its placement.
+    </p>
+  </main>
+  <script>
+    document.querySelector("#practice").addEventListener("submit", (event) => {
+      event.preventDefault()
+      const answer = document.querySelector("#url").value.trim()
+      document.querySelector("#feedback").textContent =
+        answer === "/brand/icon.svg"
+          ? "Correct. Keep the path beneath public and start it with a slash."
+          : "Try again. The public folder itself is represented by the leading slash."
+    })
+  </script>
+</html>

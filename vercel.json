@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "bun run build && bun run prisma:migrate:deploy",
+  "functions": {
+    "app/api/sync/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "sync-notion": {
+      "schedule": "0 * * * *",
+      "function": "api/sync",
+      "timezone": "UTC"
+    }
+  }
+}
