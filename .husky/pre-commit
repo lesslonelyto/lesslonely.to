@@ -1,3 +1,4 @@
 lint-staged
+bun run db:validate
 bun run typecheck
 bun run test

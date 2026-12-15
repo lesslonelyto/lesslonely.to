@@ -1,0 +1,167 @@
+name: Notion Schema & Sync Verification
+
+on:
+  schedule:
+    # Run every 6 hours (UTC) to catch Notion schema drift or sync failures early.
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: "Fail on warnings (e.g., unknown category colors) in addition to breaking drift"
+        required: false
+        type: boolean
+        default: false
+  pull_request:
+    branches: [main, staging]
+    paths:
+      - "packages/notion/**"
+      - "packages/db/prisma/**"
+      - ".github/workflows/notion-schema-check.yml"
+
+concurrency:
+  group: notion-schema-check-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  notion-bootstrap:
+    name: Validate Notion Schema & End-to-End Sync (Postgres 18.7)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: lesslonely
+          POSTGRES_PASSWORD: lesslonely
+          POSTGRES_DB: lesslonely
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd="pg_isready -U lesslonely -d lesslonely"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check NOTION_TOKEN availability
+        id: token
+        env:
+          HAS_TOKEN: ${{ secrets.NOTION_TOKEN != '' }}
+        run: |
+          echo "available=${HAS_TOKEN}" >> "$GITHUB_OUTPUT"
+          if [ "${HAS_TOKEN}" != "true" ]; then
+            {
+              echo "## Notion Schema & Sync Check Skipped"
+              echo ""
+              echo "The \`NOTION_TOKEN\` repository secret is not available in this run (for example, on a fork PR or before the secret is configured)."
+              echo "To enable automated live Notion schema + Postgres 18.7 sync checks, add a read-only \`NOTION_TOKEN\` secret in **Settings -> Secrets and variables -> Actions**."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Setup Node.js
+        if: steps.token.outputs.available == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Bun
+        if: steps.token.outputs.available == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        if: steps.token.outputs.available == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Run deterministic Notion bootstrap (schema check -> migrate -> live sync)
+        id: bootstrap
+        if: steps.token.outputs.available == 'true'
+        continue-on-error: true
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          DATABASE_URL: postgresql://lesslonely:lesslonely@127.0.0.1:54329/lesslonely
+          STRICT_MODE: ${{ inputs.strict == true && '--strict' || '' }}
+        run: |
+          bun run notion:bootstrap $STRICT_MODE --markdown-out notion-schema-report.md
+
+      - name: Manage drift alert issue on schedule/manual runs
+        if: steps.token.outputs.available == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: actions/github-script@v7
+        env:
+          CHECK_OUTCOME: ${{ steps.bootstrap.outcome }}
+        with:
+          script: |
+            const fs = require("node:fs")
+            const label = "notion-schema-drift"
+            const report = fs.existsSync("notion-schema-report.md")
+              ? fs.readFileSync("notion-schema-report.md", "utf8")
+              : "Notion bootstrap failed before generating a report (check migrations or live sync logs)."
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+            const body = `${report}\n\n---\nWorkflow run: ${runUrl}`
+
+            const { data: openIssues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              labels: label,
+            })
+
+            if (process.env.CHECK_OUTCOME !== "success") {
+              try {
+                await github.rest.issues.getLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label,
+                })
+              } catch {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label,
+                  color: "d93f0b",
+                  description: "Automated alert for Notion database schema drift or sync failures",
+                })
+              }
+
+              if (openIssues.length > 0) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: openIssues[0].number,
+                  body: `Notion schema/sync check is still failing:\n\n${body}`,
+                })
+              } else {
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: "Notion schema drift or sync failure detected",
+                  body,
+                  labels: [label],
+                })
+              }
+            } else if (openIssues.length > 0) {
+              for (const issue of openIssues) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  body: `Notion schema & end-to-end Postgres sync passed again! Closing this alert.\n\nWorkflow run: ${runUrl}`,
+                })
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  state: "closed",
+                })
+              }
+            }
+
+      - name: Fail job if Notion schema check or sync failed
+        if: steps.token.outputs.available == 'true' && steps.bootstrap.outcome != 'success'
+        run: exit 1

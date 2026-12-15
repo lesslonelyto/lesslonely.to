@@ -1,0 +1,110 @@
+# Deployment & Environments Runbook
+
+This runbook covers the Vercel monorepo setup, safe promotion from PR Preview -> Staging -> Production, GitHub branch protection, and post-deploy smoke tests.
+
+## Environment Topology
+
+| Environment    | Git Source       | Vercel Target                                 | Database (Neon)                  | `NOTION_TOKEN`                                |
+| -------------- | ---------------- | --------------------------------------------- | -------------------------------- | --------------------------------------------- |
+| **Preview**    | Any PR branch    | Vercel Preview                                | Disposable / Preview Neon branch | Optional Preview-only read-only token         |
+| **Staging**    | `staging` branch | Vercel Custom Environment (`staging`)         | Dedicated Staging Neon branch/DB | Read-only Notion token (scoped to Staging)    |
+| **Production** | `main` branch    | Vercel Production (`lesslonelyto.vercel.app`) | Production Neon DB               | Read-only Notion token (scoped to Production) |
+
+**Rule:** Never share a database between Preview, Staging, and Production. Vercel runs `bun run build && bun run prisma:migrate:deploy` (`apps/web/vercel.json`) on every deploy, so sharing a database would allow a Preview PR migration to alter Staging or Production.
+
+**Search indexing guard:** `apps/web/app/robots.ts` disallows all crawlers whenever `VERCEL_ENV !== "production"`, so custom staging domains (e.g., `staging.lesslonely.to`) are not indexed by search engines.
+
+## One-Time Setup Checklist (Vercel + GitHub + Neon)
+
+### 1. Vercel Project Settings (Monorepo)
+
+In the Vercel dashboard for `lesslonelyto/lesslonely.to`:
+
+1. **Settings -> Build and Deployment -> Root Directory:** Set to `apps/web`.
+   - Vercel installs from the monorepo root `bun.lock` and uses `apps/web/vercel.json` automatically.
+   - Workspace dependencies (`@lesslonely/db`, `@lesslonely/notion`) are detected and built cleanly.
+2. **Settings -> Environments -> Create Custom Environment (`staging`):**
+   - Connect branch: `staging`.
+   - Assign a dedicated domain (e.g., `staging.lesslonely.to` or Vercel-assigned staging domain).
+   - Set environment variables scoped to `staging`:
+     - `DATABASE_URL` (Staging Neon **pooled** URL)
+     - `DIRECT_URL` (Staging Neon **direct** URL for Prisma migrations)
+     - `NOTION_TOKEN` (read-only Notion integration token)
+3. **Preview & Production Environment Variables:**
+   - Ensure `Preview` and `Production` each have their own isolated `DATABASE_URL` and `DIRECT_URL`.
+   - Ensure `Production` has `NOTION_TOKEN`.
+
+### 2. GitHub Repository Settings
+
+1. **Create the `staging` branch** from `main` and push it (`git checkout -b staging && git push -u origin staging`).
+2. **Add Actions Secret** in **Settings -> Secrets and variables -> Actions**:
+   - `NOTION_TOKEN` — read-only Notion integration token (enables the 6-hour `Notion Schema Drift Check` workflow and trusted PR schema validation).
+3. **Configure Branch Protection Rulesets** for both `main` and `staging`:
+   - Require pull requests before merging (at least 1 approving review for `main`; Code Owners review for schema/infra/design paths).
+   - Require status checks to pass before merging:
+     - `Format, Lint, Typecheck & Test`
+     - `Production Build`
+     - `Prisma Migration Guard`
+   - Disallow force pushes and branch deletions.
+
+## Safe Promotion Workflow
+
+1. **Feature PR -> `staging`:**
+   - Contributors open PRs targeting `staging`.
+   - Wait for GitHub Actions CI + Vercel Preview deployment to turn green.
+   - Review UI changes visually on the Preview URL (mobile + desktop, light + dark).
+2. **Staging soak:**
+   - Merge into `staging`. Vercel deploys the Staging environment and applies any new Prisma migrations to the Staging Neon database.
+   - If the PR touches Notion sync or Prisma schema, verify a Staging sync completes cleanly and inspect rendered events/hosts on Staging.
+3. **Staging -> `main` (Production):**
+   - Open a promotion PR from `staging` into `main`.
+   - Once CI passes and a maintainer approves, merge to `main`.
+   - Vercel builds `apps/web`, runs `bun run prisma:migrate:deploy` against Production `DIRECT_URL`, and promotes the deployment atomically (a failed migration fails the deployment without serving broken code).
+
+## Scheduled Notion Sync on Vercel
+
+- `apps/web/vercel.json` schedules the private Vercel function `apps/web/app/api/sync/route.ts` at the top of every hour (`0 * * * *` UTC). Vercel authenticates invocations automatically.
+- Trigger a manual Production refresh (requires explicit authorization):
+  ```sh
+  mise exec -- vercel schedules invoke sync-notion --environment production --scope lesslonelyto
+  mise exec -- vercel schedules executions list sync-notion --scope lesslonelyto
+  ```
+- Future enhancement: signed Notion webhooks for near-real-time updates while keeping the hourly schedule as reconciliation.
+
+## Vercel Preview Smoke Tests
+
+### Calendar Smoke Test
+
+1. Use a disposable PostgreSQL database and scope both `DATABASE_URL` and `DIRECT_URL` to the Vercel Preview target.
+2. With the database empty, deploy a preview from `apps/web` (or with Vercel Root Directory = `apps/web`):
+   ```sh
+   mise exec -- vercel deploy --environment preview --scope lesslonelyto
+   ```
+   Save the returned URL as `$preview_url`. Fetch `/` and verify `"No events yet."`:
+   ```sh
+   mise exec -- vercel curl / --deployment "$preview_url" -- --fail --silent --show-error
+   ```
+3. Insert smoke fixtures into the disposable database, then repeat the request:
+   ```sql
+   INSERT INTO "Event" ("notionId", "editedAt", "hasNotionPage", name, description, "startsAt")
+   VALUES
+     ('00000000-0000-4000-8000-000000000001', now(), true, 'Smoke Late', '', '2027-01-16 00:00:00+00'),
+     ('00000000-0000-4000-8000-000000000002', now(), true, 'Smoke Early', '', '2027-01-15 00:00:00+00'),
+     ('00000000-0000-4000-8000-000000000003', now(), true, 'Smoke Undated', '', NULL),
+     ('00000000-0000-4000-8000-000000000004', now(), false, 'Smoke Hidden', '', NULL);
+   ```
+4. Verify the visible list contains `Smoke Early`, `Smoke Late`, and `Smoke Undated` in that order, with `Smoke Hidden` absent. `Smoke Early` should display January 14 at 7:00 PM Toronto time, and `Smoke Undated` should show `"Date to be announced."`.
+
+### Private Schedule Smoke Test
+
+Use the same disposable database and a Preview-only `NOTION_TOKEN` with read access to the three Notion data sources. Run the calendar fixture check first because a successful sync sets `hasNotionPage = false` on rows missing from Notion.
+
+Set `$vercel_user_id` to the Vercel user who deployed the preview from the CLI and confirm their current CLI preview targets the disposable database (omitting `--user` defaults to Production):
+
+```sh
+mise exec -- vercel schedules list --user "$vercel_user_id" --scope lesslonelyto
+mise exec -- vercel schedules invoke sync-notion --user "$vercel_user_id" --scope lesslonelyto
+mise exec -- vercel schedules executions list sync-notion --user "$vercel_user_id" --scope lesslonelyto
+```
+
+Confirm the execution succeeded, verify an expected Notion event has `hasNotionPage = true` by UUID while the smoke fixtures have `hasNotionPage = false`, and re-fetch `/` to confirm the imported event renders. (Execution status alone does not prove writes because the advisory lock exits early if another sync is running.)

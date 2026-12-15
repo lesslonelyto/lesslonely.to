@@ -5,22 +5,34 @@ node = "22.23.5"
 "npm:vercel" = "68.9.0"
 
 [tasks.dev]
-description = "Start local PostgreSQL and Next.js in parallel"
-depends = ["postgres", "dev:next"]
+description = "Start local PostgreSQL and the web app in parallel"
+depends = ["postgres", "dev:web"]
 
-[tasks."dev:next"]
+[tasks."dev:web"]
 hide = true
-run = "bun dev"
+run = "bun run dev"
+
+[tasks.check]
+description = "Run format, lint, Prisma validate, typecheck, and tests"
+run = "bun run check:all"
+
+[tasks."notion:schema:check"]
+description = "Validate live Notion data sources against the committed schema contract"
+run = "bun run notion:schema:check"
+
+[tasks."notion:bootstrap"]
+description = "Validate Notion schema, apply migrations, and sync local PostgreSQL"
+run = "bun run notion:bootstrap"
 
 [tasks.deploy]
 description = "Deploy the site to Vercel production"
-run = "bun run deploy"
+run = "bun run deploy:prod"
 
 [tasks.shadcn]
-description = "Run the project shadcn CLI"
+description = "Run the project shadcn CLI for apps/web"
 run = "bun run shadcn"
 
 [tasks.postgres]
 alias = "pg"
 description = "Start the local PostgreSQL container"
-run = "sh scripts/postgres.sh"
+run = "sh tooling/postgres.sh"
