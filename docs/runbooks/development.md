@@ -4,7 +4,7 @@
 
 - **Bun** `1.4.5` (manages workspaces, installs, and scripts)
 - **Node.js** `22.18+` (pinned to `22.23.5` in `mise.toml`; runs Next.js, scripts, and native TS tests)
-- **Podman or Docker** (optional; `tooling/postgres.sh` auto-detects either for local PostgreSQL 18.7)
+- **Container runtime or local PostgreSQL** (optional — only needed to run the calendar locally; `bun run check:all` and `bun run build` work without a DB). `tooling/postgres.sh` auto-detects **Podman** or **Docker** (**OrbStack** is a lightweight macOS drop-in for `docker`), or you can point `DATABASE_URL` at native Homebrew PostgreSQL / a Neon dev branch.
 - **mise** (optional; `mise install` installs pinned Bun, Node, `neonctl`, and `vercel`)
 
 Install dependencies from the repo root:
@@ -35,16 +35,17 @@ Both `apps/web/next.config.mjs`, `packages/db/prisma.config.ts`, and root CLI sc
 
 Both the local container and Neon use PostgreSQL 18.7.
 
-1. Ensure your container runtime is running (Docker Desktop, or `podman machine start` on macOS for Podman).
+1. Ensure your container runtime is running (**OrbStack** / Docker Desktop on macOS, or `podman machine start` for Podman).
 2. Create or start the local container (`127.0.0.1:54329`, volume `lesslonely-postgres`):
    ```sh
    bun run db:up      # or: mise run postgres / sh tooling/postgres.sh
    ```
-   (`tooling/postgres.sh` auto-detects `podman` or `docker`; override with `CONTAINER_ENGINE=docker` if both are installed.)
+   (`tooling/postgres.sh` auto-detects `podman` or `docker` — including OrbStack's `docker` CLI; override with `CONTAINER_ENGINE=docker` if both are installed.)
 3. Verify the container and database connection:
    ```sh
    bun run db:check
    ```
+   _(Prefer no containers? You can also run native PostgreSQL, e.g. `brew services start postgresql@18 && createdb lesslonely`, or a personal Neon dev branch via `neonctl` and point `DATABASE_URL` in `.env.local` there.)_
    `db:check` prints the PostgreSQL server version on success.
 4. Apply pending Prisma migrations on a fresh database or after pulling new migrations:
    ```sh
