@@ -19,7 +19,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Read [README.md](README.md) for local development, Prisma migrations, the production URL, and synchronization commands.
 - Read [ADR 0001](docs/adr/0001-notion-postgres-boundary.md) when changing the Notion mapping, Prisma models, publication rules, or scheduled sync.
 - For TypeScript changes, check both runtimes. Next.js loads the App Router and private Vercel function through its bundler. The project scripts use Node directly and share the generated Prisma client. Verify type checking, the production build, and the affected scripts after changing imports or compiler options.
-- Keep credentials in ignored local environment files or scoped Vercel secrets. Confirm the destination and environment before transferring credentials. Production currently serves the Vercel URL. Moving the custom domain requires a separate decision.
+- Keep credentials in ignored local environment files or scoped Vercel secrets. Confirm the destination and environment before transferring credentials. Production is at [lesslonely.to](https://lesslonely.to).
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 
