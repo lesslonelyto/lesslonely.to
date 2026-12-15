@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/empty"
 import { Item, ItemContent, ItemGroup } from "@/components/ui/item"
 import {
+  buildDateRibbonSummary,
+  matchesDateFilter,
   parseEventPlace,
   parseHomepageFilters,
   type MapEvent,
@@ -73,16 +75,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const filters = parseHomepageFilters(await searchParams)
   const today = torontoStartOfDay()
   const tomorrow = today.plus({ days: 1 })
-  const nextWeek = today.plus({ days: 7 })
   const db = database()
   const categoriesQuery = getCategories()
-
-  const startsAtFilter =
-    filters.when === "today"
-      ? { gte: today.toJSDate(), lt: tomorrow.toJSDate() }
-      : filters.when === "week"
-        ? { gte: today.toJSDate(), lt: nextWeek.toJSDate() }
-        : { gte: today.toJSDate() }
 
   const eventsQuery = db.event.findMany({
     where: {
@@ -90,7 +84,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       url: {
         not: null,
       },
-      startsAt: startsAtFilter,
+      startsAt: { gte: today.toJSDate() },
       categories: filters.categoryId
         ? { some: { notionId: filters.categoryId } }
         : undefined,
@@ -113,6 +107,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       priceMin: true,
       priceMax: true,
       place: true,
+      series: {
+        select: { notionId: true, name: true },
+      },
       hosts: {
         where: { hasNotionPage: true },
         select: { notionId: true, name: true },
@@ -129,7 +126,22 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       { notionId: "asc" },
     ],
   })
-  const [categories, events] = await Promise.all([categoriesQuery, eventsQuery])
+  const [categories, upcomingEvents] = await Promise.all([
+    categoriesQuery,
+    eventsQuery,
+  ])
+
+  const ribbonSourceEvents =
+    filters.view === "map"
+      ? upcomingEvents.filter((event) => Boolean(parseEventPlace(event.place)))
+      : upcomingEvents
+  const dateRibbon = buildDateRibbonSummary(
+    ribbonSourceEvents.map((event) => event.startsAt)
+  )
+
+  const events = upcomingEvents.filter((event) =>
+    matchesDateFilter(event.startsAt, filters)
+  )
 
   const mapEvents: MapEvent[] = []
   for (const event of events) {
@@ -142,6 +154,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       url: event.url,
       startsAtIso: event.startsAt ? event.startsAt.toISOString() : null,
       endsAtIso: event.endsAt ? event.endsAt.toISOString() : null,
+      seriesId: event.series?.notionId ?? null,
+      seriesName: event.series?.name ?? null,
       coverImageUrls: event.coverImageUrls,
       priceMin: event.priceMin ? event.priceMin.toNumber() : null,
       priceMax: event.priceMax ? event.priceMax.toNumber() : null,
@@ -153,7 +167,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const unmappedCount = events.length - mapEvents.length
 
   const hasActiveFilter = Boolean(
-    filters.categoryId || filters.when !== "all" || filters.price !== "all"
+    filters.categoryId ||
+    filters.when !== "all" ||
+    filters.day ||
+    filters.price !== "all"
   )
 
   const eventsByDay = groupBy(events, ({ startsAt }) => {
@@ -166,8 +183,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       <EventDiscoveryControls
         view={filters.view}
         when={filters.when}
+        day={filters.day}
         price={filters.price}
         mappedCount={mapEvents.length}
+        dateRibbon={dateRibbon}
       />
       <EventCategoryFilter
         categories={categories}

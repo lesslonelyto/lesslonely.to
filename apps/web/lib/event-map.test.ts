@@ -3,22 +3,27 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import test from "node:test"
 import {
+  buildDateRibbonSummary,
   directionsUrl,
   formatDistanceKm,
   formatVenueAddress,
+  formatVenueDateSpan,
   groupEventsByVenue,
+  groupVenueEventsBySeries,
   haversineKm,
   isFreeEvent,
+  matchesDateFilter,
   parseEventPlace,
   parseHomepageFilters,
   type MapEvent,
 } from "./event-map.ts"
 
-test("parseHomepageFilters validates view, category, when, and price params", () => {
+test("parseHomepageFilters validates view, category, when, day, and price params", () => {
   assert.deepEqual(parseHomepageFilters({}), {
     view: "list",
     categoryId: null,
     when: "all",
+    day: null,
     price: "all",
   })
 
@@ -26,14 +31,30 @@ test("parseHomepageFilters validates view, category, when, and price params", ()
     parseHomepageFilters({
       view: "map",
       category: "cat-123",
-      when: "week",
+      when: "next-week",
       price: "free",
     }),
     {
       view: "map",
       categoryId: "cat-123",
-      when: "week",
+      when: "next-week",
+      day: null,
       price: "free",
+    }
+  )
+
+  assert.deepEqual(
+    parseHomepageFilters({
+      view: "map",
+      when: "week",
+      day: "2026-12-19",
+    }),
+    {
+      view: "map",
+      categoryId: null,
+      when: "all",
+      day: "2026-12-19",
+      price: "all",
     }
   )
 
@@ -42,14 +63,63 @@ test("parseHomepageFilters validates view, category, when, and price params", ()
       view: "unknown",
       category: "bad\0id",
       when: "month",
+      day: "invalid-day",
       price: "paid",
     }),
     {
       view: "list",
       categoryId: null,
       when: "all",
+      day: null,
       price: "all",
     }
+  )
+})
+
+test("buildDateRibbonSummary and matchesDateFilter bucket Toronto days, next week, and later", () => {
+  const now = new Date("2026-12-15T22:00:00.000Z") // Tue Dec 15 5:00 PM Toronto
+  const dates = [
+    new Date("2026-12-15T23:00:00.000Z"), // Tue Dec 15 (today)
+    new Date("2026-12-19T17:00:00.000Z"), // Sat Dec 19
+    new Date("2026-12-19T23:00:00.000Z"), // Sat Dec 19
+    new Date("2026-12-23T20:00:00.000Z"), // Wed Dec 23 (next week)
+    new Date("2027-01-07T23:00:00.000Z"), // Jan 7 (later)
+    new Date("2027-03-07T23:00:00.000Z"), // Mar 7 (later)
+  ]
+
+  const summary = buildDateRibbonSummary(dates, now)
+  assert.equal(summary.allCount, 6)
+  assert.deepEqual(
+    summary.days.map((d) => ({
+      key: d.key,
+      isToday: d.isToday,
+      count: d.count,
+    })),
+    [
+      { key: "2026-12-15", isToday: true, count: 1 },
+      { key: "2026-12-19", isToday: false, count: 2 },
+    ]
+  )
+  assert.equal(summary.nextWeek.count, 1)
+  assert.equal(summary.nextWeek.rangeLabel, "Dec 22–28")
+  assert.equal(summary.later.count, 2)
+  assert.equal(summary.later.rangeLabel, "Jan–Mar")
+
+  assert.equal(
+    matchesDateFilter(dates[1], { when: "all", day: "2026-12-19" }, now),
+    true
+  )
+  assert.equal(
+    matchesDateFilter(dates[0], { when: "all", day: "2026-12-19" }, now),
+    false
+  )
+  assert.equal(
+    matchesDateFilter(dates[3], { when: "next-week", day: null }, now),
+    true
+  )
+  assert.equal(
+    matchesDateFilter(dates[4], { when: "later", day: null }, now),
+    true
   )
 })
 
@@ -131,6 +201,34 @@ test("groupEventsByVenue merges co-located events and sorts chronologically", ()
   assert.equal(isFreeEvent(null, null), true)
   assert.equal(isFreeEvent(0, 0), true)
   assert.equal(isFreeEvent(10, 15), false)
+  assert.equal(alternity.isRecurringSeriesOnly, false)
+
+  const recurringClusters = groupEventsByVenue([
+    makeEvent({
+      notionId: "00000000-0000-4000-8000-000000000010",
+      name: "Social Reading Night #39",
+      startsAtIso: "2026-12-15T23:00:00.000Z",
+      seriesId: "series-reading",
+      seriesName: "Social Reading Night",
+    }),
+    makeEvent({
+      notionId: "00000000-0000-4000-8000-000000000011",
+      name: "Social Reading Night #40",
+      startsAtIso: "2027-01-19T23:00:00.000Z",
+      seriesId: "series-reading",
+      seriesName: "Social Reading Night",
+    }),
+  ])
+  assert.equal(recurringClusters.length, 1)
+  assert.equal(recurringClusters[0].isRecurringSeriesOnly, true)
+  assert.equal(
+    formatVenueDateSpan(recurringClusters[0].events),
+    "Dec 15 – Jan 19"
+  )
+  const seriesGroups = groupVenueEventsBySeries(recurringClusters[0].events)
+  assert.equal(seriesGroups.length, 1)
+  assert.equal(seriesGroups[0].isRecurring, true)
+  assert.equal(seriesGroups[0].events.length, 2)
 })
 
 test("directionsUrl and distance formatting handle Toronto venues cleanly", () => {

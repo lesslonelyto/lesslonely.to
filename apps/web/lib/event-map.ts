@@ -1,12 +1,31 @@
+import { torontoDateTime, torontoStartOfDay } from "./toronto.ts"
+
 export type EventViewMode = "list" | "map"
-export type EventWhenFilter = "all" | "today" | "week"
+export type EventWhenFilter = "all" | "today" | "week" | "next-week" | "later"
 export type EventPriceFilter = "all" | "free"
 
 export type HomepageFilters = {
   view: EventViewMode
   categoryId: string | null
   when: EventWhenFilter
+  day: string | null
   price: EventPriceFilter
+}
+
+export type DateRibbonDay = {
+  /** ISO calendar date in America/Toronto (YYYY-MM-DD). */
+  key: string
+  weekday: string
+  dayNum: string
+  isToday: boolean
+  count: number
+}
+
+export type DateRibbonSummary = {
+  allCount: number
+  days: DateRibbonDay[]
+  nextWeek: { count: number; rangeLabel: string }
+  later: { count: number; rangeLabel: string }
 }
 
 export type EventPlace = {
@@ -35,12 +54,22 @@ export type MapEvent = {
   url: string
   startsAtIso: string | null
   endsAtIso?: string | null
+  seriesId?: string | null
+  seriesName?: string | null
   coverImageUrls: string[]
   priceMin: number | null
   priceMax: number | null
   place: EventPlace
   hosts: MapEventHost[]
   categories: MapEventCategory[]
+}
+
+export type VenueSeriesGroup = {
+  key: string
+  seriesId: string | null
+  seriesName: string | null
+  isRecurring: boolean
+  events: MapEvent[]
 }
 
 export type VenueCluster = {
@@ -52,6 +81,10 @@ export type VenueCluster = {
   events: MapEvent[]
   primaryColor: string
   hasFreeEvent: boolean
+  /** True when all events at this venue belong to one recurring EventSeries. */
+  isRecurringSeriesOnly: boolean
+  /** Number of distinct series / standalone events at this venue. */
+  distinctGroupCount: number
 }
 
 export const TORONTO_CENTER: readonly [lon: number, lat: number] = [
@@ -62,23 +95,135 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" ? value : undefined
 }
 
+const ISO_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
 export function parseHomepageFilters(searchParams: {
   view?: string | string[]
   category?: string | string[]
   when?: string | string[]
+  day?: string | string[]
   price?: string | string[]
 }): HomepageFilters {
   const rawView = firstParam(searchParams.view)
   const rawCategory = firstParam(searchParams.category)
   const rawWhen = firstParam(searchParams.when)
+  const rawDay = firstParam(searchParams.day)
   const rawPrice = firstParam(searchParams.price)
+
+  const day = rawDay && ISO_DAY_PATTERN.test(rawDay) ? rawDay : null
+  const validWhen: EventWhenFilter =
+    rawWhen === "today" ||
+    rawWhen === "week" ||
+    rawWhen === "next-week" ||
+    rawWhen === "later"
+      ? rawWhen
+      : "all"
 
   return {
     view: rawView === "map" ? "map" : "list",
     categoryId: rawCategory && !rawCategory.includes("\0") ? rawCategory : null,
-    when: rawWhen === "today" || rawWhen === "week" ? rawWhen : "all",
+    when: day ? "all" : validWhen,
+    day,
     price: rawPrice === "free" ? "free" : "all",
   }
+}
+
+/**
+ * Summarizes upcoming event counts across individual days in the next 7 days,
+ * Next week (days 7-13), and Later (day 14+) in America/Toronto time.
+ */
+export function buildDateRibbonSummary(
+  startsAtList: Array<Date | string | null | undefined>,
+  now?: Date
+): DateRibbonSummary {
+  const today = torontoStartOfDay(now ? torontoDateTime(now) : undefined)
+  const dayBuckets = new Map<string, DateRibbonDay>()
+  let nextWeekCount = 0
+  let laterCount = 0
+  let laterMinDate: ReturnType<typeof torontoDateTime> | null = null
+  let laterMaxDate: ReturnType<typeof torontoDateTime> | null = null
+  let allCount = 0
+
+  for (const raw of startsAtList) {
+    if (!raw) continue
+    const dt = torontoDateTime(typeof raw === "string" ? new Date(raw) : raw)
+    const eventDay = torontoStartOfDay(dt)
+    const diffDays = Math.round(eventDay.diff(today, "days").days)
+    if (diffDays < 0) continue
+
+    allCount += 1
+
+    if (diffDays <= 6) {
+      const key = eventDay.toISODate()
+      if (!key) continue
+      const existing = dayBuckets.get(key)
+      if (existing) {
+        existing.count += 1
+      } else {
+        dayBuckets.set(key, {
+          key,
+          weekday: eventDay.toFormat("ccc"),
+          dayNum: eventDay.toFormat("d"),
+          isToday: diffDays === 0,
+          count: 1,
+        })
+      }
+    } else if (diffDays <= 13) {
+      nextWeekCount += 1
+    } else {
+      laterCount += 1
+      if (!laterMinDate || eventDay < laterMinDate) laterMinDate = eventDay
+      if (!laterMaxDate || eventDay > laterMaxDate) laterMaxDate = eventDay
+    }
+  }
+
+  const nextWeekStart = today.plus({ days: 7 })
+  const nextWeekEnd = today.plus({ days: 13 })
+  const nextWeekRangeLabel =
+    nextWeekStart.month === nextWeekEnd.month
+      ? `${nextWeekStart.toFormat("MMM d")}–${nextWeekEnd.toFormat("d")}`
+      : `${nextWeekStart.toFormat("MMM d")}–${nextWeekEnd.toFormat("MMM d")}`
+
+  let laterRangeLabel = "Later"
+  if (laterMinDate && laterMaxDate) {
+    const startMonth = laterMinDate.toFormat("MMM")
+    const endMonth = laterMaxDate.toFormat("MMM")
+    laterRangeLabel =
+      startMonth === endMonth ? startMonth : `${startMonth}–${endMonth}`
+  }
+
+  const days = [...dayBuckets.values()].sort((a, b) =>
+    a.key.localeCompare(b.key)
+  )
+
+  return {
+    allCount,
+    days,
+    nextWeek: { count: nextWeekCount, rangeLabel: nextWeekRangeLabel },
+    later: { count: laterCount, rangeLabel: laterRangeLabel },
+  }
+}
+
+/** Tests whether a single event start timestamp matches the active when/day filter in Toronto time. */
+export function matchesDateFilter(
+  startsAt: Date | null | undefined,
+  filters: Pick<HomepageFilters, "when" | "day">,
+  now?: Date
+): boolean {
+  if (!startsAt) return filters.when === "all" && !filters.day
+  const today = torontoStartOfDay(now ? torontoDateTime(now) : undefined)
+  const eventDay = torontoStartOfDay(torontoDateTime(startsAt))
+  const diffDays = Math.round(eventDay.diff(today, "days").days)
+  if (diffDays < 0) return false
+
+  if (filters.day) {
+    return eventDay.toISODate() === filters.day
+  }
+  if (filters.when === "today") return diffDays === 0
+  if (filters.when === "week") return diffDays <= 6
+  if (filters.when === "next-week") return diffDays >= 7 && diffDays <= 13
+  if (filters.when === "later") return diffDays >= 14
+  return true
 }
 
 export function parseEventPlace(place: unknown): EventPlace | null {
@@ -154,20 +299,77 @@ export function groupEventsByVenue(events: MapEvent[]): VenueCluster[] {
       events: [event],
       primaryColor: event.categories[0]?.color ?? "default",
       hasFreeEvent: eventIsFree,
+      isRecurringSeriesOnly: false,
+      distinctGroupCount: 1,
     })
   }
 
-  return [...clusters.values()].map((cluster) => ({
-    ...cluster,
-    events: [...cluster.events].sort((a, b) => {
+  return [...clusters.values()].map((cluster) => {
+    const sorted = [...cluster.events].sort((a, b) => {
       if (a.startsAtIso && b.startsAtIso) {
         return a.startsAtIso.localeCompare(b.startsAtIso)
       }
       if (a.startsAtIso) return -1
       if (b.startsAtIso) return 1
       return a.name.localeCompare(b.name)
-    }),
-  }))
+    })
+    const groups = groupVenueEventsBySeries(sorted)
+    const isRecurringSeriesOnly =
+      sorted.length > 1 && groups.length === 1 && groups[0].isRecurring
+
+    return {
+      ...cluster,
+      events: sorted,
+      isRecurringSeriesOnly,
+      distinctGroupCount: groups.length,
+    }
+  })
+}
+
+/**
+ * Collapses events sharing a Notion EventSeries at the same venue into a single
+ * recurring group while keeping standalone events separate.
+ */
+export function groupVenueEventsBySeries(
+  events: MapEvent[]
+): VenueSeriesGroup[] {
+  const groups = new Map<string, VenueSeriesGroup>()
+
+  for (const event of events) {
+    const key = event.seriesId ? `series:${event.seriesId}` : event.notionId
+    const existing = groups.get(key)
+    if (existing) {
+      existing.events.push(event)
+      existing.isRecurring = true
+      continue
+    }
+    groups.set(key, {
+      key,
+      seriesId: event.seriesId ?? null,
+      seriesName: event.seriesName ?? null,
+      isRecurring: false,
+      events: [event],
+    })
+  }
+
+  return [...groups.values()]
+}
+
+/** Formats a compact Toronto date range for multi-date venues (e.g. "Dec 15 – Jan 19"). */
+export function formatVenueDateSpan(events: MapEvent[]): string | null {
+  const dated = events
+    .map((event) => (event.startsAtIso ? new Date(event.startsAtIso) : null))
+    .filter((date): date is Date => date !== null)
+    .sort((a, b) => a.getTime() - b.getTime())
+
+  if (dated.length < 2) return null
+  const first = torontoDateTime(dated[0])
+  const last = torontoDateTime(dated[dated.length - 1])
+  if (first.hasSame(last, "day")) return null
+  if (first.month === last.month && first.year === last.year) {
+    return `${first.toFormat("MMM d")} – ${last.toFormat("d")}`
+  }
+  return `${first.toFormat("MMM d")} – ${last.toFormat("MMM d")}`
 }
 
 export function directionsUrl(place: EventPlace): string {
