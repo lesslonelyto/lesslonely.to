@@ -13,6 +13,9 @@ import type { EventCategory } from "@/generated/prisma/client"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
+// Category IDs cannot contain null characters.
+const ALL_CATEGORIES = "\0"
+
 export function EventCategoryFilter({
   categories,
   categoryId,
@@ -37,32 +40,45 @@ export function EventCategoryFilter({
         left: item.left - viewport.left - (viewport.width - item.width) / 2,
       })
     }
-  }, [])
+  }, [categoryId])
 
   function selectCategory([next]: string[]) {
-    const params = new URLSearchParams(searchParams.toString())
-    if (next) params.set("category", next)
+    const currentQuery = searchParams.toString()
+    const params = new URLSearchParams(currentQuery)
+    if (next && next !== ALL_CATEGORIES) params.set("category", next)
     else params.delete("category")
 
     const query = params.toString()
-    router.push(query ? `/?${query}` : "/", { scroll: false })
+    if (query !== currentQuery) {
+      router.push(query ? `/?${query}` : "/", { scroll: false })
+    }
   }
 
   const groupProps = {
     "aria-label": "Event categories",
     size: "sm",
-    value: categoryId ? [categoryId] : [],
+    value: [categoryId ?? ALL_CATEGORIES],
   } as const
-  const options = categories.map(({ notionId, name, color }) => (
-    <ToggleGroupItem
-      key={notionId}
-      value={notionId}
-      data-event-category-color={color}
-      className="rounded-lg font-heading"
-    >
-      {name}
-    </ToggleGroupItem>
-  ))
+  const options = (
+    <>
+      <ToggleGroupItem
+        value={ALL_CATEGORIES}
+        className="rounded-lg font-heading"
+      >
+        All
+      </ToggleGroupItem>
+      {categories.map(({ notionId, name, color }) => (
+        <ToggleGroupItem
+          key={notionId}
+          value={notionId}
+          data-event-category-color={color}
+          className="rounded-lg font-heading"
+        >
+          {name}
+        </ToggleGroupItem>
+      ))}
+    </>
+  )
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

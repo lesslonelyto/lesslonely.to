@@ -43,14 +43,14 @@ export default async function HostPage({
         nativeButton={false}
         role="link"
         className="self-start"
-        render={<Link href="/hosts" />}
+        render={<Link href="/" />}
       >
         <HugeiconsIcon
           icon={LinkBackwardIcon}
           data-icon="inline-start"
           aria-hidden="true"
         />
-        All hosts
+        Back to events
       </Button>
 
       <div className="flex flex-col gap-4">
