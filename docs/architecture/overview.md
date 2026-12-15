@@ -1,60 +1,125 @@
 # Architecture Overview
 
-## Monorepo Layout & Ownership
+## System & Monorepo Boundaries
+
+```mermaid
+flowchart TB
+  Notion["Notion Databases<br/>Events · Event Series · Hosts<br/>(Single Source of Truth)"]
+
+  subgraph Monorepo["Bun Workspaces Monorepo"]
+    subgraph NotionPkg["packages/notion (@lesslonely/notion)"]
+      Contract["contract.ts<br/>Source & Property IDs<br/>Approved Category Colors"]
+      Check["schema-check.ts<br/>Drift Validator"]
+      Snapshot["snapshot.ts<br/>Sanitized Capture & Replay"]
+      Bootstrap["cli/bootstrap.ts<br/>Validate -> Migrate -> Sync"]
+      Sync["sync.ts<br/>Transactional Importer"]
+    end
+
+    subgraph DbPkg["packages/db (@lesslonely/db)"]
+      Prisma["Prisma 7 Schema<br/>& Migrations"]
+      DbClient["database() Singleton<br/>& Generated Types"]
+    end
+
+    subgraph WebApp["apps/web (@lesslonely/web)"]
+      Pages["Next.js 16.5 App Router<br/>Calendar · Hosts · robots.ts"]
+      ApiSync["POST /api/sync<br/>Hourly Vercel Schedule"]
+      DesignGate["design-guardrails.test.ts<br/>LL-DS-01..LL-DS-10"]
+    end
+  end
+
+  PG[("PostgreSQL 18.7<br/>Local Podman · CI Ephemeral · Neon")]
+
+  Notion -->|"Read-only GET (6h CI + local)"| Check
+  Notion -->|"Hourly Vercel / notion:bootstrap"| Sync
+  Notion -->|"Mapped fields only"| Snapshot
+  Contract -.->|"validates"| Check
+  Contract -.->|"maps fields"| Sync
+  Contract -.->|"category color parity"| DesignGate
+  Bootstrap --> Check
+  Bootstrap --> Prisma
+  Bootstrap --> Sync
+  Snapshot -.->|"offline replay"| Sync
+  Sync --> DbClient
+  ApiSync --> Sync
+  Pages -->|"Reads only from Postgres"| DbClient
+  DbClient <--> PG
+  Prisma -->|"migrate deploy"| PG
+```
+
+### Quick Layer Map (Terminal-Friendly)
 
 ```text
-  Notion (Source of Truth: Events, Event Series, Hosts)
-           │
-           │  Hourly Vercel Schedule (/api/sync) + CLI (bun run notion:sync)
-           │  + 6-hour GH Actions Drift Check (bun run notion:schema:check)
-           ▼
-   packages/notion  (@lesslonely/notion)
-     ├── contract.ts      Single source of truth for source IDs, property IDs/types, category colors
-     ├── schema-check.ts  Read-only schema validator & drift reporter
-     ├── snapshot.ts      Sanitized (mapped-fields-only) Notion snapshot capture & offline replay
-     └── sync.ts          Transactional one-way Notion -> PostgreSQL importer
+  Notion (Events, Event Series, Hosts)
            │
            ▼
-     packages/db    (@lesslonely/db)
-     ├── prisma/          Schema & versioned PostgreSQL migrations
-     └── src/index.ts     Prisma 7 client singleton (PrismaPg adapter) & exported types
+   packages/notion  (@lesslonely/notion)  — contract, schema-check, snapshot, sync, bootstrap
            │
            ▼
-      apps/web      (@lesslonely/web)
-     ├── app/             Next.js 16.5 App Router calendar, hosts directory, /api/sync
-     ├── components/      shadcn/ui (base-maia / @base-ui/react) + ReUI timeline
-     └── lib/             Web-only formatting, cover image guards, design-guardrails.test.ts
+     packages/db    (@lesslonely/db)      — Prisma 7 schema, migrations, generated client, DB singleton
+           │
+           ▼
+      apps/web      (@lesslonely/web)     — Next.js 16.5 calendar, hosts, /api/sync, design guardrails
 ```
 
 ## Main Components
 
-- **`apps/web` (`@lesslonely/web`)** — Public Next.js 16.5 website (`lesslonely.to`). Reads events, categories, and hosts from PostgreSQL via `@lesslonely/db`, triggers hourly Notion sync via the private Vercel scheduled route `apps/web/app/api/sync/route.ts`, and enforces visual design consistency via `apps/web/lib/design-guardrails.test.ts`.
+- **`apps/web` (`@lesslonely/web`)** — Public Next.js 16.5 website (`lesslonely.to`). Reads events, categories, and hosts from PostgreSQL via `@lesslonely/db`, triggers hourly Notion sync via the private Vercel scheduled route `apps/web/app/api/sync/route.ts`, blocks crawler indexing off-production via `apps/web/app/robots.ts`, and enforces visual design consistency via `apps/web/lib/design-guardrails.test.ts`.
 - **`packages/db` (`@lesslonely/db`)** — Owns the PostgreSQL data model (`Event`, `EventCategory`, `EventSeries`, `Host`), Prisma 7 migrations, generated client (`packages/db/generated/prisma`, gitignored), and the shared `database()` connection singleton.
-- **`packages/notion` (`@lesslonely/notion`)** — Owns the Notion API version (`2026-12-01`), declarative schema contract (`NOTION_SOURCES`, `NOTION_CATEGORY_COLORS`), schema drift engine (`validateDataSourceSchema`, `checkNotionSchemas`), and transactional importer (`syncNotion`).
-- **`tooling/`** — Local developer infrastructure scripts (`tooling/postgres.sh`) that are not runtime app code.
+- **`packages/notion` (`@lesslonely/notion`)** — Owns the Notion API version (`2026-12-01`), declarative schema contract (`NOTION_SOURCES`, `NOTION_CATEGORY_COLORS`), schema drift engine (`validateDataSourceSchema`, `checkNotionSchemas`), sanitized snapshot capture/replay (`snapshot.ts`), deterministic bootstrap (`cli/bootstrap.ts`), and transactional importer (`syncNotion`).
+- **`tooling/`** — Local developer infrastructure scripts (`tooling/postgres.sh`, `tooling/doctor.mjs`) that are not runtime app code.
 - **`docs/`** — Engineering harness: architecture, ADRs, design philosophy/constraints, quality gates, runbooks, learning guides, specs, and plans.
 
-## Boundaries
+## Boundaries (Mechanically Enforced via ESLint)
 
-- `packages/db` must not depend on `packages/notion` or `apps/web`.
-- `packages/notion` may depend on `@lesslonely/db` but must not depend on `apps/web` or Next.js/React packages.
-- `apps/web` must import database types/clients from `@lesslonely/db` and Notion sync/contracts from `@lesslonely/notion` — never via relative paths into `packages/db/generated/`.
+- `packages/db` must not depend on `packages/notion`, `apps/web`, Next.js, or React.
+- `packages/notion` may depend on `@lesslonely/db` but must not depend on `apps/web`, Next.js, or React.
+- `apps/web` must import database types/clients from `@lesslonely/db` and Notion sync/contracts from `@lesslonely/notion` — never via relative paths into `packages/db/` or `packages/notion/`.
 - Public page renders read **only** from PostgreSQL (`DATABASE_URL`), never directly from Notion, keeping the site fast and resilient during Notion outages. See [ADR 0001](../adr/0001-notion-postgres-boundary.md).
 
 ## Main Flows
 
-### 1. Scheduled & Manual Notion Sync
+### 1. Transactional Notion-to-PostgreSQL Sync
 
-1. Vercel Schedules invokes `POST /api/sync` (`apps/web/app/api/sync/route.ts`) hourly (configured in `apps/web/vercel.json`), or an operator runs `bun run notion:sync`.
-2. `syncNotion()` acquires PostgreSQL advisory transaction lock `423001` (`pg_try_advisory_xact_lock`) so concurrent syncs exit cleanly.
-3. All three Notion data sources (`Hosts`, `Event Series`, `Events`) are fetched, schema-validated via `superstruct`, and paginated to completion **before** any database row is mutated.
-4. Hosts, Event Series, Event Categories (by stable Notion option ID + schema color), and Events are upserted inside one transaction; missing pages are marked `hasNotionPage = false` only after a complete read.
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Trigger as Vercel Schedule / CLI
+  participant Sync as @lesslonely/notion syncNotion()
+  participant PG as PostgreSQL 18.7
+  participant Notion as Notion API (2026-12-01)
 
-### 2. Schema Drift Detection
+  Trigger->>Sync: POST /api/sync or bun run notion:bootstrap
+  Sync->>PG: BEGIN + pg_try_advisory_xact_lock(423001)
+  alt Lock already held by another sync
+    PG-->>Sync: acquired = false
+    Sync-->>Trigger: { alreadyRunning: true } (clean exit)
+  else Lock acquired
+    Sync->>Notion: GET + paginated POST /query (Hosts, Event Series, Events)
+    Notion-->>Sync: Schema + active pages
+    Note over Sync: Validate every property ID, type, cursor & relation via Superstruct.<br/>Any error aborts before DB writes, preserving last good snapshot.
+    Sync->>PG: Upsert Hosts -> EventSeries -> EventCategories -> Events
+    Sync->>PG: Set hasNotionPage = false on missing rows & prune removed categories
+    Sync->>PG: COMMIT
+    Sync-->>Trigger: { events, series, hosts }
+  end
+```
 
-1. Every 6 hours (and on PRs touching `packages/notion/**` or `packages/db/prisma/**` when `NOTION_TOKEN` is present), GitHub Actions runs `bun run notion:schema:check`.
-2. `checkNotionSchemas()` sends read-only `GET /v1/data_sources/:id` requests for all three mapped sources and diffs them against `NOTION_SOURCES`.
-3. Missing required property IDs or changed property types are reported as **breaking** drift and automatically open/update a single GitHub Issue labeled `notion-schema-drift` (auto-closing once fixed).
+### 2. Environments, CI & Schema Drift Detection
+
+```mermaid
+flowchart LR
+  Dev["Contributor / Agent<br/>feature/* branch<br/>bun run doctor & check:all"]
+  PR["Pull Request -> staging<br/>GitHub Actions CI (Free)<br/>+ Vercel Preview (Isolated DB)"]
+  Stage["staging branch<br/>Vercel Staging Environment<br/>(Staging Neon DB · robots noindex)"]
+  Prod["main branch<br/>Vercel Production<br/>(Prod Neon DB · lesslonely.to)"]
+  Drift["Every 6h GitHub Action<br/>Ephemeral Postgres 18.7<br/>bun run notion:bootstrap"]
+  Issue["Auto-managed GitHub Issue<br/>(label: notion-schema-drift)"]
+
+  Dev -->|"Husky pre-commit"| PR
+  PR -->|"CI green + Review"| Stage
+  Stage -->|"Soak + Promotion PR"| Prod
+  Drift -->|"On schema drift / sync error"| Issue
+```
 
 ### 3. Event Calendar Rendering
 
@@ -65,8 +130,10 @@
 
 - `packages/notion/src/contract.ts` — Mapped Notion source IDs, property IDs/types, and approved category colors.
 - `packages/notion/src/schema-check.ts` — Schema diff engine and Markdown/text report formatters.
+- `packages/notion/src/snapshot.ts` — Sanitized (mapped-fields-only) Notion snapshot capture and offline replay.
 - `packages/notion/src/sync.ts` — Transactional Notion importer and Toronto DST date-bound conversion.
 - `packages/db/prisma/schema.prisma` — PostgreSQL schema and indexes.
 - `apps/web/app/api/sync/route.ts` — Private Vercel scheduled sync handler.
+- `apps/web/app/robots.ts` — Prevents search indexing outside `VERCEL_ENV=production`.
 - `apps/web/app/globals.css` — Canonical light/dark OKLCH theme tokens and Notion category color styles.
 - `apps/web/lib/design-guardrails.test.ts` — Automated UI & token guardrail tests.
