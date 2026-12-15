@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
+import { Resend } from "resend"
 import {
   array,
   literal,
@@ -78,31 +79,22 @@ export async function POST(request: Request) {
     )
   }
 
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `get-involved-follow-up/${formId}/${submissionId}`,
-      },
-      body: JSON.stringify({
-        to: [email],
-        template: {
-          id: "get-involved-follow-up",
-          variables: { respondentName },
-        },
-      }),
+  const resend = new Resend(apiKey)
+  const { error } = await resend.emails.send(
+    {
+      to: [email],
+      template: { id: "get-involved-follow-up", variables: { respondentName } },
+    },
+    {
+      idempotencyKey: `get-involved-follow-up/${formId}/${submissionId}`,
       signal: AbortSignal.timeout(7_000),
-    })
-    if (response.ok) {
-      return new Response(null, { status: 204 })
     }
-    console.error("Resend rejected the get-involved follow-up", response.status)
-  } catch {
-    console.error("Could not reach Resend for the get-involved follow-up")
+  )
+  if (!error) {
+    return new Response(null, { status: 204 })
   }
 
+  console.error("Resend could not send the get-involved follow-up", error.name)
   return Response.json(
     { error: "Follow-up email could not be sent" },
     { status: 502 }
