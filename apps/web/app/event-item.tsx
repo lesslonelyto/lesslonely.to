@@ -16,22 +16,24 @@ import { EventTime } from "./event-time"
 import { EventPriceBadge } from "./event-price-badge"
 import { cn } from "cn"
 
+type PriceValue = number | { toNumber(): number } | null
+
 type EventItemProps = Omit<
   ComponentProps<typeof Item>,
   "children" | "render"
 > & {
-  event: Pick<
-    Event,
-    | "name"
-    | "description"
-    | "startsAt"
-    | "coverImageUrls"
-    | "priceMin"
-    | "priceMax"
-  > & {
+  event: Pick<Event, "name" | "description" | "startsAt" | "coverImageUrls"> & {
+    endsAt?: Date | null
+    priceMin: PriceValue
+    priceMax: PriceValue
     categories: Pick<EventCategory, "notionId" | "name" | "color">[]
   }
   url: string
+}
+
+function toPriceNumber(value: PriceValue): number | null {
+  if (value === null) return null
+  return typeof value === "number" ? value : value.toNumber()
 }
 
 export const EventItem: FC<EventItemProps> = ({
@@ -55,6 +57,7 @@ export const EventItem: FC<EventItemProps> = ({
             {event.startsAt && (
               <EventTime
                 startsAt={event.startsAt}
+                endsAt={event.endsAt}
                 className="font-medium text-muted-foreground"
               />
             )}
@@ -67,8 +70,8 @@ export const EventItem: FC<EventItemProps> = ({
             <div className="mt-1 flex flex-wrap gap-1">
               <EventPriceBadge
                 className="font-heading font-medium"
-                minPrice={event.priceMin?.toNumber()}
-                maxPrice={event.priceMax?.toNumber()}
+                minPrice={toPriceNumber(event.priceMin)}
+                maxPrice={toPriceNumber(event.priceMax)}
               />
               {event.categories.map(({ notionId, name, color }) => (
                 <Badge
