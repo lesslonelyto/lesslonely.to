@@ -1,0 +1,8 @@
+# Maintainers review sensitive infrastructure, schema, and design boundaries.
+# Switch to a GitHub org team (e.g. @lesslonelyto/maintainers) once created.
+* @hulloitskai @ashwch
+/packages/db/prisma/ @hulloitskai @ashwch
+/packages/notion/ @hulloitskai @ashwch
+/apps/web/vercel.json @hulloitskai @ashwch
+/.github/ @hulloitskai @ashwch
+/docs/design/ @hulloitskai @ashwch

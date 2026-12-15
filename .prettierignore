@@ -6,5 +6,5 @@ node_modules/
 .husky/_/
 coverage/
 /bun.lock
-generated/
-next-env.d.ts
+**/generated/
+**/next-env.d.ts

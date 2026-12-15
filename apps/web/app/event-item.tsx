@@ -1,0 +1,103 @@
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item"
+import { Badge } from "@/components/ui/badge"
+import type { Event, EventCategory } from "@lesslonely/db"
+import { eventCoverProps } from "@/lib/event-cover"
+import { withLumaSource } from "@/lib/luma-url"
+import { first } from "lodash-es"
+import type { ComponentProps, FC } from "react"
+
+import { EventTime } from "./event-time"
+import { EventPriceBadge } from "./event-price-badge"
+import { cn } from "cn"
+
+type EventItemProps = Omit<
+  ComponentProps<typeof Item>,
+  "children" | "render"
+> & {
+  event: Pick<
+    Event,
+    | "name"
+    | "description"
+    | "startsAt"
+    | "coverImageUrls"
+    | "priceMin"
+    | "priceMax"
+  > & {
+    categories: Pick<EventCategory, "notionId" | "name" | "color">[]
+  }
+  url: string
+}
+
+export const EventItem: FC<EventItemProps> = ({
+  event,
+  url,
+  className,
+  ...otherProps
+}) => {
+  const coverImageUrl = first(event.coverImageUrls)
+  const cover = coverImageUrl
+    ? eventCoverProps(coverImageUrl, { width: 112, height: 112 })
+    : undefined
+  return (
+    <Item
+      variant="muted"
+      className={cn("event-item items-start", className)}
+      {...otherProps}
+      render={
+        <a href={withLumaSource(url)} target="_blank" rel="noopener">
+          <ItemContent>
+            {event.startsAt && (
+              <EventTime
+                startsAt={event.startsAt}
+                className="font-medium text-muted-foreground"
+              />
+            )}
+            <ItemTitle className="font-heading text-lg leading-[1.2] font-medium">
+              {event.name}
+            </ItemTitle>
+            {event.description && (
+              <ItemDescription>{event.description}</ItemDescription>
+            )}
+            <div className="mt-1 flex flex-wrap gap-1">
+              <EventPriceBadge
+                className="font-heading font-medium"
+                minPrice={event.priceMin?.toNumber()}
+                maxPrice={event.priceMax?.toNumber()}
+              />
+              {event.categories.map(({ notionId, name, color }) => (
+                <Badge
+                  key={notionId}
+                  data-event-category-color={color}
+                  className="font-heading font-medium"
+                >
+                  {name}
+                </Badge>
+              ))}
+            </div>
+          </ItemContent>
+          {cover?.src && (
+            <ItemMedia>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                alt=""
+                width={cover.width}
+                height={cover.height}
+                loading={cover.loading}
+                decoding={cover.decoding}
+                srcSet={cover.srcSet}
+                src={cover.src}
+                className="size-28 rounded-lg object-cover"
+              />
+            </ItemMedia>
+          )}
+        </a>
+      }
+    />
+  )
+}

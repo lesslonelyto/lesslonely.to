@@ -1,0 +1,24 @@
+{
+  "name": "@lesslonely/notion",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/contract.ts",
+    "./schema-check": "./src/schema-check.ts",
+    "./sync": "./src/sync.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'src/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@lesslonely/db": "workspace:*",
+    "superstruct": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "^5"
+  }
+}

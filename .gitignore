@@ -1,19 +1,21 @@
 # Dependencies
-/node_modules/
+node_modules/
 
 # Next.js build output
-/.next/
-/out/
-/build/
+.next/
+apps/web/.next/
+out/
+build/
 
 # Test coverage
-/coverage/
+coverage/
 
 # Generated Prisma client
-/generated/prisma/
+generated/prisma/
+packages/db/generated/
 
 # TypeScript
-/next-env.d.ts
+next-env.d.ts
 *.tsbuildinfo
 
 # Local environment files and certificates
@@ -22,7 +24,7 @@
 *.pem
 
 # Vercel project metadata
-/.vercel/
+.vercel/
 
 # Package manager logs and macOS metadata
 npm-debug.log*
