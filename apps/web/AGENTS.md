@@ -4,6 +4,8 @@ Scoped guidance for `@lesslonely/web`. Start with the root [AGENTS.md](../../AGE
 
 - Load [docs/design/philosophy.md](../../docs/design/philosophy.md) and [docs/design/constraints.md](../../docs/design/constraints.md) before changing components, layouts, or `app/globals.css`.
 - **Strict shadcn/ui-first (`LL-DS-11`):** Never reinvent buttons, dialogs, inputs, selects, textareas, tabs, popovers, or badges in `app/**`. Always compose from `@/components/ui/*` (install missing components with `bun run shadcn -- add <component>`) and `@/components/reui/*`.
+- **Visual verification before done:** Never ship UI changes on unit tests and `next build` alone — inspect rendered `http://localhost:3000` (not `127.0.0.1`) at desktop (`1280px`) and mobile (`390px`) with zero console errors and zero horizontal overflow. Restart `bun run dev` if you ran `bun run build`.
+- **MapLibre GL v5 & lazy loading:** Keep `maplibre-gl` on `5.x` (inline worker required for Next.js 16 Turbopack; `6.x` crashes with `Worker failed to load`), always lazy-load the map via `next/dynamic` (`ssr: false`), and keep `ThemeProvider` scoped with `storageKey="lesslonely-theme"`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

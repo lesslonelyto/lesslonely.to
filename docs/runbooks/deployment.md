@@ -20,21 +20,45 @@ This runbook covers the Vercel monorepo setup, safe promotion from PR Preview ->
 
 ### 1. Vercel Project Settings (Monorepo)
 
-In the Vercel dashboard for `lesslonelyto/lesslonely.to`:
+In the Vercel dashboard (or via `vercel` CLI) for `lesslonelyto/lesslonely.to`:
 
-1. **Settings -> Build and Deployment -> Root Directory:** Set to `apps/web`.
-   - Vercel installs from the monorepo root `bun.lock` and uses `apps/web/vercel.json` automatically.
-   - Workspace dependencies (`@lesslonely/db`, `@lesslonely/notion`) are detected and built cleanly.
-2. **Settings -> Environments -> Create Custom Environment (`staging`):**
+1. **Settings -> Build and Deployment -> Root Directory:** Set to `apps/web` with **"Include files outside the root directory in the Build Step"** enabled (`sourceFilesOutsideRootDirectory: true`) and **Node.js Version** pinned to `22.x`:
+   ```sh
+   vercel project update lesslonely.to --scope lesslonelyto \
+     --root-directory apps/web \
+     --source-files-outside-root-directory \
+     --node-version 22.x
+   ```
+   - Vercel installs from the monorepo root `bun.lock`, uses `apps/web/vercel.json` automatically (`bun run build && bun run prisma:migrate:deploy`), and resolves workspace dependencies (`@lesslonely/db`, `@lesslonely/notion`).
+   - If `Root Directory` is left at `.` (repo root), Production builds fail with `[NEXT_NO_VERSION] No Next.js version detected`.
+2. **Ignored Build Step (`commandForIgnoringBuildStep`):**
+   - While Preview environment variables are not yet configured (all 5 runtime env vars currently target `production` only), Vercel uses `test "$VERCEL_ENV" = preview` so PR builds report `Canceled by Ignored Build Step` instead of failing on missing `DATABASE_URL` or touching Production.
+   - Once Preview/Staging Neon DB credentials are configured on Vercel, re-enable Preview builds:
+     ```sh
+     vercel project update lesslonely.to --scope lesslonelyto --auto-detect ignore-command
+     ```
+3. **Settings -> Environments -> Create Custom Environment (`staging`):**
    - Connect branch: `staging`.
    - Assign a dedicated domain (e.g., `staging.lesslonely.to` or Vercel-assigned staging domain).
    - Set environment variables scoped to `staging`:
      - `DATABASE_URL` (Staging Neon **pooled** URL)
      - `DIRECT_URL` (Staging Neon **direct** URL for Prisma migrations)
      - `NOTION_TOKEN` (read-only Notion integration token)
-3. **Preview & Production Environment Variables:**
+4. **Preview & Production Environment Variables:**
    - Ensure `Preview` and `Production` each have their own isolated `DATABASE_URL` and `DIRECT_URL`.
    - Ensure `Production` has `NOTION_TOKEN`.
+
+### Vercel CLI Diagnostics & Redeploy
+
+```sh
+vercel whoami                                                            # Verify active team (lesslonelyto)
+vercel project inspect lesslonely.to --scope lesslonelyto                # Confirm Root Directory, Node version, Git branch
+vercel ls lesslonely.to --scope lesslonelyto                             # List recent deployments
+vercel inspect <deployment-id-or-url> --logs --scope lesslonelyto        # Inspect build & prisma migrate deploy logs
+vercel redeploy <deployment-id-or-url> --scope lesslonelyto              # Rebuild an existing commit after settings fixes
+```
+
+- **Node.js major version drift:** Open `engines.node` ranges (like `>=22.18.0`) cause Vercel to log a warning and auto-upgrade to newer major versions (e.g. `26.x`). Keep Vercel `nodeVersion` pinned to `22.x` to match `mise.toml` and CI.
 
 ### 2. GitHub Repository Settings
 

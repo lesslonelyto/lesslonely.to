@@ -1,4 +1,6 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import test from "node:test"
 import {
   directionsUrl,
@@ -159,5 +161,28 @@ test("directionsUrl and distance formatting handle Toronto venues cleanly", () =
   assert.equal(
     formatVenueAddress("Alternity", "333 Bloor St W, Toronto"),
     "333 Bloor St W, Toronto"
+  )
+})
+
+test("maplibre-gl stays pinned to 5.x for Next.js 16 Turbopack inline worker compatibility", () => {
+  const webPkgPath = resolve(import.meta.dirname, "../package.json")
+  const webPkg = JSON.parse(readFileSync(webPkgPath, "utf8")) as {
+    dependencies?: Record<string, string>
+  }
+  const version = webPkg.dependencies?.["maplibre-gl"] ?? ""
+  assert.match(
+    version,
+    /^\^?5\./,
+    `maplibre-gl must remain on 5.x (found "${version}"); 6.x breaks Next.js 16 Turbopack worker bundling ("Worker failed to load").`
+  )
+})
+
+test("ThemeProvider keeps a project-scoped storageKey to prevent localhost dark-mode bleed", () => {
+  const layoutPath = resolve(import.meta.dirname, "../app/layout.tsx")
+  const layoutSource = readFileSync(layoutPath, "utf8")
+  assert.match(
+    layoutSource,
+    /storageKey=["']lesslonely-theme["']/,
+    'apps/web/app/layout.tsx must set storageKey="lesslonely-theme" on ThemeProvider.'
   )
 })
