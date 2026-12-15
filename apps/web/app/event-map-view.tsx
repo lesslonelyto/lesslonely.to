@@ -19,13 +19,17 @@ import {
 import { Item, ItemContent, ItemGroup } from "@/components/ui/item"
 import {
   TORONTO_CENTER,
+  appleMapsDirectionsUrl,
+  detectDirectionsPlatform,
   directionsUrl,
   formatDistanceKm,
   formatVenueAddress,
   formatVenueDateSpan,
+  googleMapsDirectionsUrl,
   groupEventsByVenue,
   groupVenueEventsBySeries,
   haversineKm,
+  type MapDirectionsPlatform,
   type MapEvent,
   type VenueCluster,
 } from "@/lib/event-map"
@@ -54,7 +58,14 @@ import {
 import { useTheme } from "next-themes"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { EventItem } from "./event-item"
 
 const LIGHT_STYLE = "https://tiles.openfreemap.org/styles/liberty"
@@ -145,10 +156,26 @@ function formatVenueListTiming(
   return `${torontoDateTime(start).toFormat("ccc, MMM d")} · ${time}`
 }
 
+const subscribeNoop = () => () => {}
+
+function getClientPlatform(): MapDirectionsPlatform {
+  return detectDirectionsPlatform(navigator.userAgent, navigator.maxTouchPoints)
+}
+
+function getServerPlatform(): MapDirectionsPlatform {
+  return "desktop"
+}
+
 export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { resolvedTheme } = useTheme()
+  const platform = useSyncExternalStore(
+    subscribeNoop,
+    getClientPlatform,
+    getServerPlatform
+  )
+  const openMapInNewTab = platform === "desktop"
 
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -562,14 +589,17 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
                   className="font-heading font-medium"
                   render={
                     <a
-                      href={directionsUrl({
-                        lat: selectedVenue.lat,
-                        lon: selectedVenue.lon,
-                        name: selectedVenue.venueName,
-                        address: selectedVenue.address,
-                      })}
-                      target="_blank"
-                      rel="noopener"
+                      href={directionsUrl(
+                        {
+                          lat: selectedVenue.lat,
+                          lon: selectedVenue.lon,
+                          name: selectedVenue.venueName,
+                          address: selectedVenue.address,
+                        },
+                        platform
+                      )}
+                      target={openMapInNewTab ? "_blank" : undefined}
+                      rel={openMapInNewTab ? "noopener" : undefined}
                     />
                   }
                 >
@@ -615,6 +645,60 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
                     {selectedVenueAddress}
                   </CardDescription>
                 )}
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    nativeButton={false}
+                    role="link"
+                    className="font-heading font-medium"
+                    render={
+                      <a
+                        href={appleMapsDirectionsUrl({
+                          lat: selectedVenue.lat,
+                          lon: selectedVenue.lon,
+                          name: selectedVenue.venueName,
+                          address: selectedVenue.address,
+                        })}
+                        target={openMapInNewTab ? "_blank" : undefined}
+                        rel={openMapInNewTab ? "noopener" : undefined}
+                      />
+                    }
+                  >
+                    <HugeiconsIcon
+                      icon={Navigation03Icon}
+                      data-icon="inline-start"
+                      aria-hidden="true"
+                    />
+                    Apple Maps
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    nativeButton={false}
+                    role="link"
+                    className="font-heading font-medium"
+                    render={
+                      <a
+                        href={googleMapsDirectionsUrl({
+                          lat: selectedVenue.lat,
+                          lon: selectedVenue.lon,
+                          name: selectedVenue.venueName,
+                          address: selectedVenue.address,
+                        })}
+                        target={openMapInNewTab ? "_blank" : undefined}
+                        rel={openMapInNewTab ? "noopener" : undefined}
+                      />
+                    }
+                  >
+                    <HugeiconsIcon
+                      icon={MapsIcon}
+                      data-icon="inline-start"
+                      aria-hidden="true"
+                    />
+                    Google Maps
+                  </Button>
+                </div>
               </div>
               <Button
                 type="button"

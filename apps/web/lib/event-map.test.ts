@@ -3,11 +3,14 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import test from "node:test"
 import {
+  appleMapsDirectionsUrl,
   buildDateRibbonSummary,
+  detectDirectionsPlatform,
   directionsUrl,
   formatDistanceKm,
   formatVenueAddress,
   formatVenueDateSpan,
+  googleMapsDirectionsUrl,
   groupEventsByVenue,
   groupVenueEventsBySeries,
   haversineKm,
@@ -232,14 +235,52 @@ test("groupEventsByVenue merges co-located events and sorts chronologically", ()
 })
 
 test("directionsUrl and distance formatting handle Toronto venues cleanly", () => {
-  const url = directionsUrl({
+  const place = {
     lat: 43.667092,
     lon: -79.400478,
     name: "Alternity",
     address: "333 Bloor St W, Toronto",
-  })
-  assert.match(url, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/)
-  assert.match(url, /333%20Bloor%20St%20W/)
+  }
+  const googleUrl = googleMapsDirectionsUrl(place)
+  assert.match(
+    googleUrl,
+    /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/
+  )
+  assert.match(googleUrl, /333%20Bloor%20St%20W/)
+
+  const appleUrl = appleMapsDirectionsUrl(place)
+  assert.match(appleUrl, /^https:\/\/maps\.apple\.com\/\?/)
+  assert.match(appleUrl, /daddr=333\+Bloor\+St\+W/)
+  assert.match(appleUrl, /ll=43\.667092%2C-79\.400478/)
+
+  assert.equal(directionsUrl(place, "ios"), appleUrl)
+  assert.equal(directionsUrl(place, "android"), googleUrl)
+  assert.equal(directionsUrl(place, "desktop"), googleUrl)
+
+  assert.equal(
+    detectDirectionsPlatform(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"
+    ),
+    "ios"
+  )
+  assert.equal(
+    detectDirectionsPlatform(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      5
+    ),
+    "ios"
+  )
+  assert.equal(
+    detectDirectionsPlatform("Mozilla/5.0 (Linux; Android 15; Pixel 9)"),
+    "android"
+  )
+  assert.equal(
+    detectDirectionsPlatform(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      0
+    ),
+    "desktop"
+  )
 
   // CN Tower to Bloor-Yonge is ~2.8 km
   const km = haversineKm(
