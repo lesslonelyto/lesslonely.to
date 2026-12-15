@@ -7,7 +7,7 @@ import { NOTION_CATEGORY_COLORS } from "@lesslonely/notion/contract"
 /**
  * LessLonely design-system guardrails.
  *
- * Each test enforces a rule from docs/design/constraints.md (LL-DS-01..LL-DS-10).
+ * Each test enforces a rule from docs/design/constraints.md (LL-DS-01..LL-DS-11).
  * A visual or system flaw caught once must fail here if it returns, so humans
  * and agents cannot silently deviate from the One Less Lonely Winter design language.
  *
@@ -325,5 +325,63 @@ test("LL-DS-10: single <h1> per page (owned by app/layout.tsx)", () => {
     counts,
     {},
     "apps/web/app/layout.tsx renders the page <h1>. Route pages should use <h2> and below for headings."
+  )
+})
+
+test("LL-DS-11: strict shadcn/ui-first primitives (no raw HTML controls in app/ or competing UI kits)", () => {
+  const rawControlPattern = /<(?:button|dialog|input|select|textarea)\b/g
+  const rawControls = scanFiles(APP_FILES, rawControlPattern)
+  assertRatchet(
+    "LL-DS-11 (raw HTML controls)",
+    rawControls,
+    {},
+    "Use shadcn/ui components from @/components/ui/* (install missing primitives with `bun run shadcn -- add <component>`) instead of hand-rolling raw <button>, <dialog>, <input>, <select>, or <textarea> controls."
+  )
+
+  const bannedUiKits = [
+    /^@mui\//,
+    /^@chakra-ui\//,
+    /^antd$/,
+    /^@mantine\//,
+    /^@headlessui\//,
+    /^daisyui$/,
+    /^flowbite/,
+    /^react-bootstrap$/,
+  ]
+
+  for (const pkgPath of [
+    join(WEB_ROOT, "package.json"),
+    resolve(WEB_ROOT, "../../package.json"),
+  ]) {
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
+      dependencies?: Record<string, string>
+      devDependencies?: Record<string, string>
+    }
+    const allDeps = [
+      ...Object.keys(pkg.dependencies ?? {}),
+      ...Object.keys(pkg.devDependencies ?? {}),
+    ]
+    const forbidden = allDeps.filter((dep) =>
+      bannedUiKits.some((pattern) => pattern.test(dep))
+    )
+    assert.deepEqual(
+      forbidden,
+      [],
+      `LL-DS-11: ${relative(WEB_ROOT, pkgPath)} includes competing UI component kit(s): ${forbidden.join(", ")}. Stick to shadcn/ui (@base-ui/react) and @reui.`
+    )
+  }
+
+  const shadcnConfig = JSON.parse(
+    readFileSync(join(WEB_ROOT, "components.json"), "utf8")
+  ) as { style?: string; iconLibrary?: string }
+  assert.equal(
+    shadcnConfig.style,
+    "base-maia",
+    "LL-DS-11: apps/web/components.json must preserve the canonical shadcn style (base-maia)."
+  )
+  assert.equal(
+    shadcnConfig.iconLibrary,
+    "hugeicons",
+    "LL-DS-11: apps/web/components.json must preserve the canonical iconLibrary (hugeicons)."
   )
 })

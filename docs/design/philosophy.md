@@ -50,9 +50,11 @@ Do not add a third font family, decorative serif, or monospace code font (`font-
 
 ---
 
-## 4. Component & Icon System
+## 4. Component & Icon System (Strict shadcn/ui-First)
 
-- **UI primitives:** Built on `shadcn/ui` (`base-maia` style, `@base-ui/react`) in `apps/web/components/ui/` and ReUI timeline primitives in `apps/web/components/reui/`. Install new primitives through `bun run shadcn` rather than copying ad-hoc implementations.
+- **Never reinvent standard UI controls:** All interactive UI primitives (buttons, dialogs, inputs, selects, textareas, toggles, tabs, drawers, popovers, tooltips, badges, cards, separators, skeletons, empty states) **must** come from `shadcn/ui` (`base-maia` style on `@base-ui/react`) in `apps/web/components/ui/` or the configured `@reui` registry in `apps/web/components/reui/`.
+- **Need a primitive that is not installed yet?** Install it through the pinned project CLI (`bun run shadcn -- add <component>`) instead of writing custom `<button>`, `<dialog>`, `<input>`, `<select>`, `<textarea>`, or custom modal/popover markup in `apps/web/app/**`.
+- **Single UI kit:** Never add a competing component library (`@mui/*`, `@chakra-ui/*`, `antd`, `@mantine/*`, `@headlessui/*`, `daisyui`, etc.).
 - **Icons:** Exclusively `@hugeicons/react` + `@hugeicons/core-free-icons`. Decorative icons inside labeled buttons/headings carry `aria-hidden="true"`.
 
 ---
@@ -61,6 +63,7 @@ Do not add a third font family, decorative serif, or monospace code font (`font-
 
 - SaaS landing-page clutter: hero carousels, blinking status dots, floating chat bubbles, newsletter modal walls blocking the calendar, or countdown timers.
 - Hardcoded hex/RGB/Tailwind palette color overrides in React components (`bg-[#...]`, `text-slate-500`, `bg-red-100`).
-- Mixing multiple icon libraries (`lucide-react`, `heroicons`, `react-icons`).
+- Mixing multiple icon libraries (`lucide-react`, `heroicons`, `react-icons`) or competing UI component kits (`@mui/*`, `antd`, `@chakra-ui/*`, `daisyui`).
+- Hand-rolled raw HTML controls (`<button>`, `<dialog>`, `<input>`, `<select>`, `<textarea>`) in `apps/web/app/**` instead of `shadcn/ui` primitives from `@/components/ui/*`.
 - Developer internals leaked to visitors (Notion UUIDs in visible labels, raw ISO strings, HTTP status codes, or `snake_case` field names).
 - Unbounded horizontal overflow or multi-column dense dashboards on mobile viewports.

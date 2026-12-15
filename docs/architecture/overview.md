@@ -23,7 +23,7 @@ flowchart TB
     subgraph WebApp["apps/web (@lesslonely/web)"]
       Pages["Next.js 16.5 App Router<br/>Calendar · Hosts · robots.ts"]
       ApiSync["POST /api/sync<br/>Hourly Vercel Schedule"]
-      DesignGate["design-guardrails.test.ts<br/>LL-DS-01..LL-DS-10"]
+      DesignGate["design-guardrails.test.ts<br/>LL-DS-01..LL-DS-11"]
     end
   end
 

@@ -3,7 +3,7 @@
 Scoped guidance for `@lesslonely/web`. Start with the root [AGENTS.md](../../AGENTS.md) for monorepo commands and global rules.
 
 - Load [docs/design/philosophy.md](../../docs/design/philosophy.md) and [docs/design/constraints.md](../../docs/design/constraints.md) before changing components, layouts, or `app/globals.css`.
-- Add shadcn/ui primitives with `bun run shadcn` (from repo root) or `bun run shadcn` inside `apps/web`.
+- **Strict shadcn/ui-first (`LL-DS-11`):** Never reinvent buttons, dialogs, inputs, selects, textareas, tabs, popovers, or badges in `app/**`. Always compose from `@/components/ui/*` (install missing components with `bun run shadcn -- add <component>`) and `@/components/reui/*`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
