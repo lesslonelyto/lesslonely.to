@@ -1,10 +1,20 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 export function WinterBackground() {
+  const background = useRef<HTMLVideoElement>(null)
   const snowflakes = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
+
+  useEffect(() => {
+    const video = background.current
+    if (!video || video.paused || video.readyState < 2) return
+    queueMicrotask(() => {
+      setPlaying(true)
+      void snowflakes.current?.play().catch(() => {})
+    })
+  }, [])
 
   return (
     <div
@@ -12,6 +22,7 @@ export function WinterBackground() {
       className="winter-background pointer-events-none fixed inset-0 -z-10"
     >
       <video
+        ref={background}
         autoPlay
         muted
         loop

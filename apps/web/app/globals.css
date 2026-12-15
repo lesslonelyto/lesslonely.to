@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -220,4 +221,65 @@
   [role="button"]:not(:disabled) {
     @apply cursor-pointer;
   }
+}
+
+/* Interactive event map pins & controls (semantic tokens only). */
+.ll-map-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.875rem;
+  height: 1.875rem;
+  padding: 0 0.45rem;
+  border-radius: 9999px;
+  border: 2px solid var(--card);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-family: var(--font-heading), sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 2px 8px oklch(0.141 0.005 285.823 / 0.25);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.ll-map-pin:hover,
+.ll-map-pin:focus-visible {
+  transform: scale(1.12);
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ll-map-pin[data-selected="true"] {
+  transform: scale(1.2);
+  box-shadow:
+    0 0 0 3px var(--ring),
+    0 4px 12px oklch(0.141 0.005 285.823 / 0.35);
+}
+
+.ll-map-user-dot {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 9999px;
+  border: 2.5px solid var(--card);
+  background-color: var(--primary);
+  box-shadow: 0 0 0 4px oklch(0.5 0.134 242.749 / 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ll-map-pin {
+    transition: none;
+  }
+}
+
+.maplibregl-ctrl-attrib {
+  background-color: color-mix(in oklab, var(--card) 85%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: inherit;
 }

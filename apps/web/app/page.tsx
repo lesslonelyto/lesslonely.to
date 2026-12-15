@@ -14,17 +14,24 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Item, ItemContent, ItemGroup } from "@/components/ui/item"
-import { database } from "@lesslonely/db"
+import {
+  parseEventPlace,
+  parseHomepageFilters,
+  type MapEvent,
+} from "@/lib/event-map"
 import { torontoDateTime, torontoStartOfDay } from "@/lib/toronto"
 import { Calendar04Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { database } from "@lesslonely/db"
 import { groupBy, sortBy } from "lodash-es"
 import type { Metadata, ResolvingMetadata } from "next"
 import Link from "next/link"
 import { cache } from "react"
 import invariant from "tiny-invariant"
 import { EventCategoryFilter } from "./event-category-filter"
+import { EventDiscoveryControls } from "./event-discovery-controls"
 import { EventItem } from "./event-item"
+import { EventMapLoader } from "./event-map-loader"
 
 export const dynamic = "force-dynamic"
 
@@ -35,45 +42,65 @@ const getCategories = cache(() =>
   })
 )
 
-function getCategoryId(category: string | string[] | undefined) {
-  return typeof category === "string" && category && !category.includes("\0")
-    ? category
-    : null
-}
-
 export async function generateMetadata(
   { searchParams }: PageProps<"/">,
   parent: ResolvingMetadata
 ): Promise<Metadata> {
-  const categoryId = getCategoryId((await searchParams).category)
-  if (!categoryId) return {}
-
-  const categories = await getCategories()
-  const category = categories.find(({ notionId }) => notionId === categoryId)
-  if (!category) return {}
-
+  const { categoryId, view } = parseHomepageFilters(await searchParams)
   const siteTitle = (await parent).title?.absolute
-  return {
-    title: siteTitle ? `${category.name} | ${siteTitle}` : category.name,
+
+  if (categoryId) {
+    const categories = await getCategories()
+    const category = categories.find(({ notionId }) => notionId === categoryId)
+    if (category) {
+      const label = view === "map" ? `${category.name} Map` : category.name
+      return {
+        title: siteTitle ? `${label} | ${siteTitle}` : label,
+      }
+    }
   }
+
+  if (view === "map") {
+    return {
+      title: siteTitle ? `Event Map | ${siteTitle}` : "Event Map",
+    }
+  }
+
+  return {}
 }
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
-  const categoryId = getCategoryId((await searchParams).category)
+  const filters = parseHomepageFilters(await searchParams)
   const today = torontoStartOfDay()
   const tomorrow = today.plus({ days: 1 })
+  const nextWeek = today.plus({ days: 7 })
   const db = database()
   const categoriesQuery = getCategories()
+
+  const startsAtFilter =
+    filters.when === "today"
+      ? { gte: today.toJSDate(), lt: tomorrow.toJSDate() }
+      : filters.when === "week"
+        ? { gte: today.toJSDate(), lt: nextWeek.toJSDate() }
+        : { gte: today.toJSDate() }
+
   const eventsQuery = db.event.findMany({
     where: {
       hasNotionPage: true,
       url: {
         not: null,
       },
-      startsAt: {
-        gte: today.toJSDate(),
-      },
-      categories: categoryId ? { some: { notionId: categoryId } } : undefined,
+      startsAt: startsAtFilter,
+      categories: filters.categoryId
+        ? { some: { notionId: filters.categoryId } }
+        : undefined,
+      AND:
+        filters.price === "free"
+          ? [
+              { OR: [{ priceMin: null }, { priceMin: 0 }] },
+              { OR: [{ priceMax: null }, { priceMax: 0 }] },
+            ]
+          : undefined,
     },
     select: {
       notionId: true,
@@ -81,9 +108,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       description: true,
       url: true,
       startsAt: true,
+      endsAt: true,
       coverImageUrls: true,
       priceMin: true,
       priceMax: true,
+      place: true,
       hosts: {
         where: { hasNotionPage: true },
         select: { notionId: true, name: true },
@@ -102,6 +131,31 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   })
   const [categories, events] = await Promise.all([categoriesQuery, eventsQuery])
 
+  const mapEvents: MapEvent[] = []
+  for (const event of events) {
+    const place = parseEventPlace(event.place)
+    if (!place || !event.url) continue
+    mapEvents.push({
+      notionId: event.notionId,
+      name: event.name,
+      description: event.description,
+      url: event.url,
+      startsAtIso: event.startsAt ? event.startsAt.toISOString() : null,
+      endsAtIso: event.endsAt ? event.endsAt.toISOString() : null,
+      coverImageUrls: event.coverImageUrls,
+      priceMin: event.priceMin ? event.priceMin.toNumber() : null,
+      priceMax: event.priceMax ? event.priceMax.toNumber() : null,
+      place,
+      hosts: event.hosts,
+      categories: event.categories,
+    })
+  }
+  const unmappedCount = events.length - mapEvents.length
+
+  const hasActiveFilter = Boolean(
+    filters.categoryId || filters.when !== "all" || filters.price !== "all"
+  )
+
   const eventsByDay = groupBy(events, ({ startsAt }) => {
     invariant(startsAt)
     return torontoStartOfDay(torontoDateTime(startsAt)).toMillis()
@@ -109,16 +163,27 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   return (
     <main className="flex w-full max-w-xl flex-col gap-4">
-      <EventCategoryFilter categories={categories} categoryId={categoryId} />
-      {events.length === 0 ? (
-        <Empty className="border">
+      <EventDiscoveryControls
+        view={filters.view}
+        when={filters.when}
+        price={filters.price}
+        mappedCount={mapEvents.length}
+      />
+      <EventCategoryFilter
+        categories={categories}
+        categoryId={filters.categoryId}
+      />
+      {filters.view === "map" ? (
+        <EventMapLoader events={mapEvents} unmappedCount={unmappedCount} />
+      ) : events.length === 0 ? (
+        <Empty className="border bg-card/85 backdrop-blur-sm">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <HugeiconsIcon icon={Calendar04Icon} aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>
-              {categoryId
-                ? "No upcoming events in this category."
+              {hasActiveFilter
+                ? "No upcoming events match these filters."
                 : "No events yet."}
             </EmptyTitle>
           </EmptyHeader>

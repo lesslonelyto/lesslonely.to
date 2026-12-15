@@ -33,6 +33,7 @@ export default function RootLayout({
       <body className="isolate">
         <ThemeProvider
           attribute="class"
+          storageKey="lesslonely-theme"
           // enableSystem
           defaultTheme="light"
         >
