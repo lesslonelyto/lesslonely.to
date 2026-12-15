@@ -22,12 +22,18 @@ import {
   directionsUrl,
   formatDistanceKm,
   formatVenueAddress,
+  formatVenueDateSpan,
   groupEventsByVenue,
+  groupVenueEventsBySeries,
   haversineKm,
   type MapEvent,
   type VenueCluster,
 } from "@/lib/event-map"
-import { formatRelativeEventTime, torontoDateTime } from "@/lib/toronto"
+import {
+  formatRelativeEventTime,
+  torontoDateTime,
+  torontoStartOfDay,
+} from "@/lib/toronto"
 import {
   Cancel01Icon,
   Compass01Icon,
@@ -35,6 +41,7 @@ import {
   ListViewIcon,
   MapsIcon,
   Navigation03Icon,
+  RepeatIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
@@ -96,6 +103,35 @@ function formatVenueDayHeader(iso: string | null): string {
   return dt.toFormat("ccc, MMM d")
 }
 
+function formatSeriesPillDate(iso: string | null): string {
+  if (!iso) return "TBA"
+  const today = torontoStartOfDay()
+  const dt = torontoDateTime(new Date(iso))
+  if (dt.hasSame(today, "day")) return "Today"
+  if (dt.hasSame(today.plus({ days: 1 }), "day")) return "Tomorrow"
+  return dt.toFormat("MMM d")
+}
+
+function createRepeatPinIcon(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg"
+  const svg = document.createElementNS(ns, "svg")
+  svg.setAttribute("viewBox", "0 0 24 24")
+  svg.setAttribute("fill", "none")
+  svg.setAttribute("aria-hidden", "true")
+  svg.setAttribute("class", "ll-map-pin-icon")
+  for (const [tag, attrs] of RepeatIcon) {
+    if (tag !== "path" || typeof attrs.d !== "string") continue
+    const path = document.createElementNS(ns, "path")
+    path.setAttribute("d", attrs.d)
+    path.setAttribute("stroke", "currentColor")
+    path.setAttribute("stroke-width", "2")
+    path.setAttribute("stroke-linecap", "round")
+    path.setAttribute("stroke-linejoin", "round")
+    svg.appendChild(path)
+  }
+  return svg
+}
+
 function formatVenueListTiming(
   startsAtIso: string | null,
   endsAtIso?: string | null
@@ -125,6 +161,9 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
 
   const [mapInstanceId, setMapInstanceId] = useState(0)
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null)
+  const [selectedSeriesDate, setSelectedSeriesDate] = useState<
+    Record<string, string>
+  >({})
   const [userCoords, setUserCoords] = useState<UserCoords | null>(null)
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState<string | null>(null)
@@ -153,6 +192,18 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
   const selectedVenueAddress = selectedVenue
     ? formatVenueAddress(selectedVenue.venueName, selectedVenue.address)
     : null
+  const selectedVenueGroups = useMemo(
+    () => (selectedVenue ? groupVenueEventsBySeries(selectedVenue.events) : []),
+    [selectedVenue]
+  )
+  const selectedVenueSpan = useMemo(
+    () => (selectedVenue ? formatVenueDateSpan(selectedVenue.events) : null),
+    [selectedVenue]
+  )
+  const hasRecurringPin = useMemo(
+    () => venues.some((venue) => venue.isRecurringSeriesOnly),
+    [venues]
+  )
 
   const fitVenues = useCallback(
     (targetVenues: VenueCluster[], includeUser?: UserCoords | null) => {
@@ -279,13 +330,25 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
       const el = document.createElement("button")
       el.type = "button"
       el.className = "ll-map-pin"
-      el.textContent = String(venue.events.length)
-      el.setAttribute(
-        "aria-label",
-        `${venue.venueName} — ${venue.events.length} upcoming ${
-          venue.events.length === 1 ? "event" : "events"
-        }`
-      )
+      if (venue.isRecurringSeriesOnly) {
+        el.dataset.recurring = "true"
+        el.appendChild(createRepeatPinIcon())
+        const count = document.createElement("span")
+        count.textContent = String(venue.events.length)
+        el.appendChild(count)
+        el.setAttribute(
+          "aria-label",
+          `${venue.venueName} — recurring series with ${venue.events.length} upcoming dates`
+        )
+      } else {
+        el.textContent = String(venue.events.length)
+        el.setAttribute(
+          "aria-label",
+          `${venue.venueName} — ${venue.events.length} upcoming ${
+            venue.events.length === 1 ? "event" : "events"
+          }`
+        )
+      }
       el.addEventListener("click", (e) => {
         e.stopPropagation()
         focusVenue(venue)
@@ -411,6 +474,30 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
       <div className="relative h-[min(60dvh,26rem)] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:h-[26rem]">
         <div ref={mapContainerRef} className="size-full" />
 
+        {/* Top-left compact legend when recurring-series pins are visible */}
+        {hasRecurringPin && (
+          <div
+            aria-label="Map pin legend"
+            className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full border border-border bg-card/90 px-2.5 py-1 font-heading text-xs font-medium text-card-foreground shadow-sm backdrop-blur-sm"
+          >
+            <span className="inline-flex items-center gap-1">
+              <HugeiconsIcon
+                icon={RepeatIcon}
+                className="size-3 text-primary"
+                aria-hidden="true"
+              />
+              Series
+            </span>
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <span className="size-2 rounded-full bg-primary" />
+              Events
+            </span>
+          </div>
+        )}
+
         {/* Top-right floating map controls */}
         <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
           <Button
@@ -452,8 +539,9 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
                   {selectedVenue.venueName}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {selectedVenue.events.length}{" "}
-                  {selectedVenue.events.length === 1 ? "event" : "events"}
+                  {selectedVenue.isRecurringSeriesOnly
+                    ? `${selectedVenue.events.length} dates${selectedVenueSpan ? ` (${selectedVenueSpan})` : ""}`
+                    : `${selectedVenue.events.length} ${selectedVenue.events.length === 1 ? "event" : "events"}${selectedVenueSpan ? ` (${selectedVenueSpan})` : ""}`}
                   {userCoords
                     ? ` · ${formatDistanceKm(
                         haversineKm(userCoords, {
@@ -544,50 +632,109 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
               aria-label={`Events at ${selectedVenue.venueName}`}
               className="gap-3"
             >
-              {selectedVenue.events.map((event) => (
-                <div key={event.notionId} role="listitem">
-                  <p className="mb-1 font-heading text-xs font-medium text-muted-foreground">
-                    {formatVenueDayHeader(event.startsAtIso)}
-                  </p>
-                  <EventItem
-                    event={{
-                      name: event.name,
-                      description: event.description,
-                      startsAt: event.startsAtIso
-                        ? new Date(event.startsAtIso)
-                        : null,
-                      endsAt: event.endsAtIso
-                        ? new Date(event.endsAtIso)
-                        : null,
-                      coverImageUrls: event.coverImageUrls,
-                      priceMin: event.priceMin,
-                      priceMax: event.priceMax,
-                      categories: event.categories,
-                    }}
-                    url={event.url}
-                  />
-                  {event.hosts.length > 0 && (
-                    <Item className="py-2">
-                      <ItemContent className="flex-row flex-wrap items-center gap-2 text-sm">
-                        <span className="font-heading">Hosted by:</span>
-                        {event.hosts.map((host) => (
-                          <Button
-                            key={host.notionId}
-                            variant="secondary"
-                            size="xs"
-                            nativeButton={false}
-                            role="link"
-                            className="bg-muted/50 font-heading font-medium"
-                            render={<Link href={`/hosts/${host.notionId}`} />}
-                          >
-                            {host.name}
-                          </Button>
-                        ))}
-                      </ItemContent>
-                    </Item>
-                  )}
-                </div>
-              ))}
+              {selectedVenueGroups.map((group) => {
+                const selectedId = selectedSeriesDate[group.key]
+                const activeEvent =
+                  (selectedId
+                    ? group.events.find((e) => e.notionId === selectedId)
+                    : null) ?? group.events[0]
+
+                return (
+                  <div
+                    key={group.key}
+                    role="listitem"
+                    className="flex flex-col gap-2"
+                  >
+                    {group.isRecurring ? (
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge className="gap-1 bg-secondary font-heading font-medium text-secondary-foreground">
+                            <HugeiconsIcon
+                              icon={RepeatIcon}
+                              className="size-3"
+                              aria-hidden="true"
+                            />
+                            Recurring series · {group.events.length} dates
+                          </Badge>
+                          <span className="font-heading text-xs font-medium text-muted-foreground">
+                            {formatVenueDayHeader(activeEvent.startsAtIso)}
+                          </span>
+                        </div>
+                        <div
+                          role="group"
+                          aria-label={`Upcoming dates for ${group.seriesName ?? activeEvent.name}`}
+                          className="ll-ribbon-scroll flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5"
+                        >
+                          {group.events.map((occurrence) => {
+                            const isPicked =
+                              occurrence.notionId === activeEvent.notionId
+                            return (
+                              <Button
+                                key={occurrence.notionId}
+                                type="button"
+                                size="xs"
+                                variant={isPicked ? "default" : "outline"}
+                                aria-pressed={isPicked}
+                                className="shrink-0 rounded-full font-heading font-medium"
+                                onClick={() =>
+                                  setSelectedSeriesDate((prev) => ({
+                                    ...prev,
+                                    [group.key]: occurrence.notionId,
+                                  }))
+                                }
+                              >
+                                {formatSeriesPillDate(occurrence.startsAtIso)}
+                              </Button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="font-heading text-xs font-medium text-muted-foreground">
+                        {formatVenueDayHeader(activeEvent.startsAtIso)}
+                      </p>
+                    )}
+
+                    <EventItem
+                      event={{
+                        name: activeEvent.name,
+                        description: activeEvent.description,
+                        startsAt: activeEvent.startsAtIso
+                          ? new Date(activeEvent.startsAtIso)
+                          : null,
+                        endsAt: activeEvent.endsAtIso
+                          ? new Date(activeEvent.endsAtIso)
+                          : null,
+                        coverImageUrls: activeEvent.coverImageUrls,
+                        priceMin: activeEvent.priceMin,
+                        priceMax: activeEvent.priceMax,
+                        categories: activeEvent.categories,
+                      }}
+                      url={activeEvent.url}
+                    />
+                    {activeEvent.hosts.length > 0 && (
+                      <Item className="py-1">
+                        <ItemContent className="flex-row flex-wrap items-center gap-2 text-sm">
+                          <span className="font-heading">Hosted by:</span>
+                          {activeEvent.hosts.map((host) => (
+                            <Button
+                              key={host.notionId}
+                              variant="secondary"
+                              size="xs"
+                              nativeButton={false}
+                              role="link"
+                              className="bg-muted/50 font-heading font-medium"
+                              render={<Link href={`/hosts/${host.notionId}`} />}
+                            >
+                              {host.name}
+                            </Button>
+                          ))}
+                        </ItemContent>
+                      </Item>
+                    )}
+                  </div>
+                )
+              })}
             </ItemGroup>
           </CardContent>
         </Card>
@@ -646,8 +793,17 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <Badge className="bg-secondary font-heading font-medium text-secondary-foreground">
-                        {venue.events.length}
+                      <Badge className="gap-1 bg-secondary font-heading font-medium text-secondary-foreground">
+                        {venue.isRecurringSeriesOnly && (
+                          <HugeiconsIcon
+                            icon={RepeatIcon}
+                            className="size-3 text-primary"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {venue.isRecurringSeriesOnly
+                          ? `${venue.events.length} dates`
+                          : venue.events.length}
                       </Badge>
                       <Button
                         type="button"

@@ -228,6 +228,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.25rem;
   min-width: 1.875rem;
   height: 1.875rem;
   padding: 0 0.45rem;
@@ -243,6 +244,25 @@
   transition:
     transform 150ms ease,
     box-shadow 150ms ease;
+}
+
+.ll-map-pin[data-recurring="true"] {
+  padding: 0 0.55rem;
+  background-color: color-mix(in oklab, var(--primary) 78%, var(--foreground));
+}
+
+.ll-map-pin-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex-shrink: 0;
+}
+
+.ll-ribbon-scroll {
+  scrollbar-width: none;
+}
+
+.ll-ribbon-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .ll-map-pin:hover,
