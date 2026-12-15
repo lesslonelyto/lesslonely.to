@@ -19,13 +19,11 @@ import {
 import { Item, ItemContent, ItemGroup } from "@/components/ui/item"
 import {
   TORONTO_CENTER,
-  appleMapsDirectionsUrl,
   detectDirectionsPlatform,
   directionsUrl,
   formatDistanceKm,
   formatVenueAddress,
   formatVenueDateSpan,
-  googleMapsDirectionsUrl,
   groupEventsByVenue,
   groupVenueEventsBySeries,
   haversineKm,
@@ -175,7 +173,7 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
     getClientPlatform,
     getServerPlatform
   )
-  const openMapInNewTab = platform === "desktop"
+  const openMapInNewTab = platform !== "android"
 
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -645,60 +643,6 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
                     {selectedVenueAddress}
                   </CardDescription>
                 )}
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    nativeButton={false}
-                    role="link"
-                    className="font-heading font-medium"
-                    render={
-                      <a
-                        href={appleMapsDirectionsUrl({
-                          lat: selectedVenue.lat,
-                          lon: selectedVenue.lon,
-                          name: selectedVenue.venueName,
-                          address: selectedVenue.address,
-                        })}
-                        target={openMapInNewTab ? "_blank" : undefined}
-                        rel={openMapInNewTab ? "noopener" : undefined}
-                      />
-                    }
-                  >
-                    <HugeiconsIcon
-                      icon={Navigation03Icon}
-                      data-icon="inline-start"
-                      aria-hidden="true"
-                    />
-                    Apple Maps
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    nativeButton={false}
-                    role="link"
-                    className="font-heading font-medium"
-                    render={
-                      <a
-                        href={googleMapsDirectionsUrl({
-                          lat: selectedVenue.lat,
-                          lon: selectedVenue.lon,
-                          name: selectedVenue.venueName,
-                          address: selectedVenue.address,
-                        })}
-                        target={openMapInNewTab ? "_blank" : undefined}
-                        rel={openMapInNewTab ? "noopener" : undefined}
-                      />
-                    }
-                  >
-                    <HugeiconsIcon
-                      icon={MapsIcon}
-                      data-icon="inline-start"
-                      aria-hidden="true"
-                    />
-                    Google Maps
-                  </Button>
-                </div>
               </div>
               <Button
                 type="button"

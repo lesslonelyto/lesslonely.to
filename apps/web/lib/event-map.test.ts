@@ -3,19 +3,19 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import test from "node:test"
 import {
-  appleMapsDirectionsUrl,
   buildDateRibbonSummary,
   detectDirectionsPlatform,
   directionsUrl,
   formatDistanceKm,
   formatVenueAddress,
   formatVenueDateSpan,
-  googleMapsDirectionsUrl,
+  geoDirectionsUrl,
   groupEventsByVenue,
   groupVenueEventsBySeries,
   haversineKm,
   isFreeEvent,
   matchesDateFilter,
+  openStreetMapDirectionsUrl,
   parseEventPlace,
   parseHomepageFilters,
   type MapEvent,
@@ -234,28 +234,28 @@ test("groupEventsByVenue merges co-located events and sorts chronologically", ()
   assert.equal(seriesGroups[0].events.length, 2)
 })
 
-test("directionsUrl and distance formatting handle Toronto venues cleanly", () => {
+test("directionsUrl uses vendor-neutral geo: on Android and OpenStreetMap on iOS/desktop", () => {
   const place = {
     lat: 43.667092,
     lon: -79.400478,
     name: "Alternity",
     address: "333 Bloor St W, Toronto",
   }
-  const googleUrl = googleMapsDirectionsUrl(place)
-  assert.match(
-    googleUrl,
-    /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/
+  const geoUrl = geoDirectionsUrl(place)
+  assert.equal(
+    geoUrl,
+    "geo:43.667092,-79.400478?q=43.667092,-79.400478(Alternity)"
   )
-  assert.match(googleUrl, /333%20Bloor%20St%20W/)
 
-  const appleUrl = appleMapsDirectionsUrl(place)
-  assert.match(appleUrl, /^https:\/\/maps\.apple\.com\/\?/)
-  assert.match(appleUrl, /daddr=333\+Bloor\+St\+W/)
-  assert.match(appleUrl, /ll=43\.667092%2C-79\.400478/)
+  const osmUrl = openStreetMapDirectionsUrl(place)
+  assert.equal(
+    osmUrl,
+    "https://www.openstreetmap.org/directions?to=43.667092%2C-79.400478#map=16/43.667092/-79.400478"
+  )
 
-  assert.equal(directionsUrl(place, "ios"), appleUrl)
-  assert.equal(directionsUrl(place, "android"), googleUrl)
-  assert.equal(directionsUrl(place, "desktop"), googleUrl)
+  assert.equal(directionsUrl(place, "android"), geoUrl)
+  assert.equal(directionsUrl(place, "ios"), osmUrl)
+  assert.equal(directionsUrl(place, "desktop"), osmUrl)
 
   assert.equal(
     detectDirectionsPlatform(
