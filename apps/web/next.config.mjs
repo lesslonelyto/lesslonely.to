@@ -17,6 +17,26 @@ if (
 /** @type {import("next").NextConfig} */
 const nextConfig = {
   transpilePackages: ["@lesslonely/db", "@lesslonely/notion"],
+  redirects() {
+    return [
+      {
+        source: "/join",
+        destination: "https://tally.so/r/o9bVDx",
+        permanent: false,
+      },
+      {
+        source: "/donate",
+        destination:
+          "https://www.zeffy.com/en-CA/donation-form/a-less-lonely-toronto-winter",
+        permanent: false,
+      },
+      {
+        source: "/newsletter",
+        destination: "https://lesslonelyto.substack.com/",
+        permanent: false,
+      },
+    ]
+  },
   images: {
     remotePatterns: [
       {
