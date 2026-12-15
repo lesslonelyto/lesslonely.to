@@ -34,8 +34,8 @@ export default function RootLayout({
         <ThemeProvider
           attribute="class"
           storageKey="lesslonely-theme"
-          // enableSystem
-          defaultTheme="light"
+          enableSystem
+          defaultTheme="system"
         >
           <div className="flex flex-col items-center gap-6 p-4">
             <Link href="/" className="mt-4 sm:mt-6 md:mt-10">
