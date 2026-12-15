@@ -372,13 +372,59 @@ export function formatVenueDateSpan(events: MapEvent[]): string | null {
   return `${first.toFormat("MMM d")} – ${last.toFormat("MMM d")}`
 }
 
-export function directionsUrl(place: EventPlace): string {
-  const query = place.address
+export type MapDirectionsPlatform = "ios" | "android" | "desktop"
+
+export function detectDirectionsPlatform(
+  userAgent: string,
+  maxTouchPoints = 0
+): MapDirectionsPlatform {
+  if (
+    /iPhone|iPad|iPod/i.test(userAgent) ||
+    (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)
+  ) {
+    return "ios"
+  }
+  if (/Android/i.test(userAgent)) {
+    return "android"
+  }
+  return "desktop"
+}
+
+function formatDestinationQuery(place: EventPlace): string {
+  return place.address
     ? place.address
     : place.name
       ? `${place.name}, ${place.lat},${place.lon}`
       : `${place.lat},${place.lon}`
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+}
+
+/** Google Maps Universal Link straight into turn-by-turn / transit directions. */
+export function googleMapsDirectionsUrl(place: EventPlace): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+    formatDestinationQuery(place)
+  )}`
+}
+
+/** Apple Maps Universal Link that launches the native Apple Maps app on iOS/iPadOS/macOS. */
+export function appleMapsDirectionsUrl(place: EventPlace): string {
+  const params = new URLSearchParams({
+    daddr: formatDestinationQuery(place),
+    ll: `${place.lat},${place.lon}`,
+  })
+  if (place.name) {
+    params.set("q", place.name)
+  }
+  return `https://maps.apple.com/?${params.toString()}`
+}
+
+/** Returns the best native-app-capable directions Universal Link for the user's platform. */
+export function directionsUrl(
+  place: EventPlace,
+  platform: MapDirectionsPlatform = "desktop"
+): string {
+  return platform === "ios"
+    ? appleMapsDirectionsUrl(place)
+    : googleMapsDirectionsUrl(place)
 }
 
 export function haversineKm(
