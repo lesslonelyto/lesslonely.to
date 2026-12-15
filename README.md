@@ -2,13 +2,21 @@
 
 A Toronto event calendar for One Less Lonely Winter.
 
-Production is at [lesslonelyto.vercel.app](https://lesslonelyto.vercel.app). Vercel deploys pushes to `main` from [GitHub](https://github.com/lesslonelyto/lesslonely.to). The previous static site is in Git history.
+Production is at [lesslonely.to](https://lesslonely.to). Vercel deploys pushes to `main` from [GitHub](https://github.com/lesslonelyto/lesslonely.to). The previous static site is in Git history.
 
 Vercel applies pending Prisma migrations after the Next.js build succeeds. A migration failure fails the deployment. Set `DIRECT_URL` to the target environment’s direct PostgreSQL URL and `DATABASE_URL` to its app connection URL. Give Preview and Production separate databases.
 
 ## Next.js preview
 
 Run `mise install` and `mise exec -- bun install`. Configure PostgreSQL below, then run `mise run dev` to start PostgreSQL and Next.js in parallel. The preview runs on port 3000. Bun manages dependencies and runs package scripts. Next.js and the project scripts use Node.js. `mise run shadcn -- --version` runs the pinned project CLI.
+
+### Get Involved form follow-up
+
+Set `TALLY_WEBHOOK_SECRET` and a sending-enabled `RESEND_API_KEY` in `.env.local` for a local test and in the Vercel Production environment before deploying. Publish the Resend template with alias `get-involved-follow-up`, a sender on a verified domain, and a subject. The Tally form needs one required field labeled `Name` and one required Email block. The webhook sends to that address and passes `Name` as `respondentName`.
+
+In the published Tally form, open **Integrations → Webhooks → Connect**. Set the endpoint URL to `https://lesslonely.to/webhooks/get-involved-form-submission` and paste the `TALLY_WEBHOOK_SECRET` value into **Add a signing secret**. Leave the custom HTTP headers blank. [Tally webhook setup](https://tally.so/help/webhooks)
+
+To test before deploying, run `mise exec -- bun run dev` and `ngrok http 3000` in separate terminals. Use the ngrok HTTPS forwarding URL with `/webhooks/get-involved-form-submission` appended as the Tally endpoint. Submit the form with your own email address and look for HTTP `204` in Tally’s events log and for the personalized email in your inbox. Update the webhook to the production URL after deploying. [ngrok webhook testing](https://ngrok.com/docs/share-localhost/webhooks)
 
 ### Code checks
 
