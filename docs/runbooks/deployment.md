@@ -4,13 +4,15 @@ This runbook covers the Vercel monorepo setup, safe promotion from PR Preview ->
 
 ## Environment Topology
 
-| Environment    | Git Source       | Vercel Target                         | Database (Neon)                  | `NOTION_TOKEN`                                |
-| -------------- | ---------------- | ------------------------------------- | -------------------------------- | --------------------------------------------- |
-| **Preview**    | Any PR branch    | Vercel Preview                        | Disposable / Preview Neon branch | Optional Preview-only read-only token         |
-| **Staging**    | `staging` branch | Vercel Custom Environment (`staging`) | Dedicated Staging Neon branch/DB | Read-only Notion token (scoped to Staging)    |
-| **Production** | `main` branch    | Vercel Production (`lesslonely.to`)   | Production Neon DB               | Read-only Notion token (scoped to Production) |
+| Environment    | Git Source       | Vercel Target                         | Database (Neon)                                      | `NOTION_TOKEN`                                |
+| -------------- | ---------------- | ------------------------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| **Preview**    | Any PR branch    | Vercel Preview                        | `lesslonely-nonprod` (`preview` branch)              | Optional Preview-only read-only token         |
+| **Staging**    | `staging` branch | Vercel Custom Environment (`staging`) | `lesslonely-nonprod` (`staging` branch)              | Read-only Notion token (scoped to Staging)    |
+| **Production** | `main` branch    | Vercel Production (`lesslonely.to`)   | `lesslonely-prod` (`main` branch — isolated project) | Read-only Notion token (scoped to Production) |
 
 **Rule:** Never share a database between Preview, Staging, and Production. Vercel runs `bun run build && bun run prisma:migrate:deploy` (`apps/web/vercel.json`) on every deploy, so sharing a database would allow a Preview PR migration to alter Staging or Production.
+
+**Neon Free-Tier Isolation (2 Projects):** Neon's free tier grants **100 CU-hours/month**, **10 branches**, and **1 GB storage per project** (up to 100 free projects per account, with 5-minute scale-to-zero). Keeping **Production in its own Neon project (`lesslonely-prod`)** and **Staging + Preview + developer `dev-*` branches in a second free project (`lesslonely-nonprod`)** ensures a busy dev/staging cycle can never exhaust Production's 100 CU-hour monthly compute allowance (hourly Production sync uses ~15 CU-hours/month at 0.25 CU, leaving ~85 CU-hours for site traffic) while giving non-prod its own full 100 CU-hours and 10-branch budget (`staging`, `preview`, plus up to 8 active `dev-*` branches).
 
 **Search indexing guard:** `apps/web/app/robots.ts` disallows all crawlers whenever `VERCEL_ENV !== "production"`, so custom staging domains (e.g., `staging.lesslonely.to`) are not indexed by search engines.
 

@@ -43,32 +43,36 @@ Both Neon and local containers use PostgreSQL 18.7. (`bun run check:all` and `bu
 
 If you have access to the project's Neon organization, a personal copy-on-write dev branch gives you exact Postgres 18.7 parity with **zero local Docker/Podman overhead**:
 
-1. Authenticate `neonctl` once (either interactive OAuth via `mise exec -- neonctl auth`, or export `NEON_API_KEY` + optional `NEON_PROJECT_ID` in your shell/dotfiles):
+1. Authenticate `neonctl` once and point your default context at the **`lesslonely-nonprod`** Neon project (never `lesslonely-prod`), either via interactive OAuth (`mise exec -- neonctl auth`) or by exporting `NEON_API_KEY` + `NEON_PROJECT_ID` in your dotfiles:
    ```sh
    mise exec -- neonctl auth
-   mise exec -- neonctl set-context --project-id <project-id>
+   mise exec -- neonctl set-context --project-id <nonprod-project-id>
    ```
-2. Create a task-scoped branch named `dev-<handle>-<feature-slug>` (for example `dev-monty-price-filter`) off `staging`:
+2. Check active branches first (Neon Free Tier caps each project at **10 branches** and **100 CU-hours/month**, auto-suspending after 5 min idle), and delete any merged/stale `dev-*` branches:
+   ```sh
+   mise exec -- neonctl branches list
+   ```
+3. Create a task-scoped branch named `dev-<handle>-<feature-slug>` (for example `dev-monty-price-filter`) off `staging`:
    ```sh
    BRANCH="dev-<handle>-<feature-slug>"
    mise exec -- neonctl branches create --name "$BRANCH" --parent staging
    ```
-3. Fetch the branch's **pooled** (`DATABASE_URL`) and **direct** (`DIRECT_URL`) URLs into root `.env.local`:
+4. Fetch the branch's **pooled** (`DATABASE_URL`) and **direct** (`DIRECT_URL`) URLs into root `.env.local`:
    ```sh
    mise exec -- neonctl connection-string "$BRANCH" --pooled
    mise exec -- neonctl connection-string "$BRANCH"
    ```
-4. Verify the connection and migration status:
+5. Verify the connection and migration status:
    ```sh
    bun run db:check
    bun run db:migrate:status
    ```
-5. **Cleanup after PR merge:** Delete the disposable dev branch so stale branches don't accumulate:
+6. **Cleanup after PR merge:** Delete the disposable dev branch so it does not consume one of the 10 free-tier branch slots:
    ```sh
    mise exec -- neonctl branches delete "$BRANCH"
    ```
 
-> **Safety rule:** Never point `.env.local` at the Production or Staging Neon branch — always use your own disposable `dev-<handle>-<feature-slug>` branch. (`bun run notion:bootstrap` refuses non-local hosts by default unless `--allow-remote` is explicitly passed.)
+> **Safety & Free-Tier Rules:** Never point `.env.local` at `lesslonely-prod` or the `staging` branch — always branch in `lesslonely-nonprod` under `dev-<handle>-<feature-slug>`. Keep dev computes at 0.25 CU with 5-minute scale-to-zero and avoid leaving polling loops pointed at Neon branches. (`bun run notion:bootstrap` refuses non-local hosts by default unless `--allow-remote` is explicitly passed.)
 
 ### Option B: Local PostgreSQL 18.7 (For External Contributors / Offline Dev)
 
