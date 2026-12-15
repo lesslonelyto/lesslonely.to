@@ -4,7 +4,7 @@
 
 - **Bun** `1.4.5` (manages workspaces, installs, and scripts)
 - **Node.js** `22.18+` (pinned to `22.23.5` in `mise.toml`; runs Next.js, scripts, and native TS tests)
-- **Podman** (optional; only needed for local PostgreSQL container)
+- **Podman or Docker** (optional; `tooling/postgres.sh` auto-detects either for local PostgreSQL 18.7)
 - **mise** (optional; `mise install` installs pinned Bun, Node, `neonctl`, and `vercel`)
 
 Install dependencies from the repo root:
@@ -35,18 +35,14 @@ Both `apps/web/next.config.mjs`, `packages/db/prisma.config.ts`, and root CLI sc
 
 Both the local container and Neon use PostgreSQL 18.7.
 
-1. On macOS, start the Podman VM if it is stopped:
-   ```sh
-   podman machine start
-   ```
+1. Ensure your container runtime is running (Docker Desktop, or `podman machine start` on macOS for Podman).
 2. Create or start the local container (`127.0.0.1:54329`, volume `lesslonely-postgres`):
    ```sh
-   mise run postgres   # or: sh tooling/postgres.sh
+   bun run db:up      # or: mise run postgres / sh tooling/postgres.sh
    ```
+   (`tooling/postgres.sh` auto-detects `podman` or `docker`; override with `CONTAINER_ENGINE=docker` if both are installed.)
 3. Verify the container and database connection:
    ```sh
-   podman machine list
-   podman ps -a --filter name=lesslonely-postgres
    bun run db:check
    ```
    `db:check` prints the PostgreSQL server version on success.

@@ -32,9 +32,9 @@ Production is at [lesslonelyto.vercel.app](https://lesslonelyto.vercel.app). Ver
    ```sh
    cp .env.example .env.local
    ```
-4. Start local PostgreSQL (`127.0.0.1:54329`) and run the deterministic Notion bootstrap (validates schema -> applies migrations -> syncs Notion into local Postgres; also works with a sanitized snapshot via `--from-snapshot`):
+4. Start local PostgreSQL (`127.0.0.1:54329`, auto-detects Podman or Docker) and run the deterministic Notion bootstrap (validates schema -> applies migrations -> syncs Notion into local Postgres; also works with a sanitized snapshot via `--from-snapshot`):
    ```sh
-   mise run postgres
+   bun run db:up
    bun run notion:bootstrap
    ```
 5. Start the web app at `http://localhost:3000`:
@@ -52,6 +52,7 @@ Production is at [lesslonelyto.vercel.app](https://lesslonelyto.vercel.app). Ver
 | `bun run check:all`           | Run format check, lint, Prisma validate, typecheck, and all tests             |
 | `bun run build`               | Generate Prisma client and build `@lesslonely/web`                            |
 | `bun run test`                | Run unit, Notion contract, and design-guardrail tests (no credentials needed) |
+| `bun run db:up`               | Start local PostgreSQL 18.7 container (auto-detects Podman or Docker)         |
 | `bun run db:check`            | Verify connection to `DATABASE_URL`                                           |
 | `bun run db:migrate:dev`      | Create and apply a new Prisma migration locally                               |
 | `bun run notion:bootstrap`    | Validate Notion schema, apply migrations, and sync locally (same in CI)       |

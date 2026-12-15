@@ -42,6 +42,7 @@ bun run test                    # Node native test runner (unit, Notion contract
 bun run build                   # Generate Prisma client + Next.js production build
 
 # Database & Notion (Notion is the single source of truth; same command locally and in CI)
+bun run db:up                   # Start local PostgreSQL 18.7 container (auto-detects podman or docker)
 bun run db:check                # Verify PostgreSQL connection
 bun run db:migrate:status       # Inspect migration status
 bun run db:migrate:dev          # Create and apply a local Prisma migration

@@ -13,7 +13,7 @@ Thanks for helping build **One Less Lonely Winter**! This repository is a Bun wo
 3. Copy `.env.example` to `.env.local` at the repository root, add a read-only `NOTION_TOKEN` (or use a saved Notion snapshot), start local PostgreSQL, and run the deterministic Notion bootstrap (the exact same command CI runs):
    ```bash
    cp .env.example .env.local
-   mise run postgres
+   bun run db:up
    bun run notion:bootstrap
    ```
    (See [docs/runbooks/development.md](docs/runbooks/development.md) for live vs `--from-snapshot` details.)
