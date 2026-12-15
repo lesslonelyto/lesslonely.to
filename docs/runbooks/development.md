@@ -31,30 +31,43 @@ Both `apps/web/next.config.mjs`, `packages/db/prisma.config.ts`, and root CLI sc
 | `NOTION_DATABASE_ID`    | `notion:schema`                                                    | Optional; used only for single-database schema inspection.                                                        |
 | `NOTION_DATA_SOURCE_ID` | `notion:schema`                                                    | Optional; disambiguates multi-source Notion databases during inspection.                                          |
 
-## Local PostgreSQL (18.7)
+## Database Setup (Choose One)
 
-Both the local container and Neon use PostgreSQL 18.7.
+Both Neon and local containers use PostgreSQL 18.7. (`bun run check:all` and `bun run build` run completely offline and do not need any database.)
 
-1. Ensure your container runtime is running (**OrbStack** / Docker Desktop on macOS, or `podman machine start` for Podman).
-2. Create or start the local container (`127.0.0.1:54329`, volume `lesslonely-postgres`):
+### Option A: Personal Neon Dev Branch (Recommended for Maintainers — Zero Containers)
+
+If you have access to the project's Neon organization, a personal copy-on-write dev branch gives you exact Postgres 18.7 parity with **zero local Docker/Podman overhead**:
+
+1. Create a personal dev branch (using `neonctl`, pinned in `mise.toml`):
+   ```sh
+   mise exec -- neonctl branches create --name dev-<your-name>
+   ```
+2. Copy your dev branch's **pooled** connection string into `DATABASE_URL` and its **direct** connection string into `DIRECT_URL` in root `.env.local`.
+3. Verify the connection and migration status:
+   ```sh
+   bun run db:check
+   bun run db:migrate:status
+   ```
+
+> **Safety rule:** Never point `.env.local` at the Production or Staging Neon branch — always use your own disposable `dev-<name>` branch. (`bun run notion:bootstrap` refuses non-local hosts by default unless `--allow-remote` is explicitly passed.)
+
+### Option B: Local PostgreSQL 18.7 (For External Contributors / Offline Dev)
+
+1. Ensure your container runtime is running (**OrbStack** or Docker Desktop on macOS, or `podman machine start` for Podman).
+2. Confirm `.env.local` points `DATABASE_URL` to `127.0.0.1:54329` and leave `DIRECT_URL` **unset** in both `.env.local` and your shell (Prisma migrations prefer `DIRECT_URL` when set).
+3. Create or start the local container (`127.0.0.1:54329`, volume `lesslonely-postgres`):
    ```sh
    bun run db:up      # or: mise run postgres / sh tooling/postgres.sh
    ```
    (`tooling/postgres.sh` auto-detects `podman` or `docker` — including OrbStack's `docker` CLI; override with `CONTAINER_ENGINE=docker` if both are installed.)
-3. Verify the container and database connection:
+4. Verify the connection and apply migrations (or run `bun run notion:bootstrap` below):
    ```sh
    bun run db:check
-   ```
-   _(Prefer no containers? You can also run native PostgreSQL, e.g. `brew services start postgresql@18 && createdb lesslonely`, or a personal Neon dev branch via `neonctl` and point `DATABASE_URL` in `.env.local` there.)_
-   `db:check` prints the PostgreSQL server version on success.
-4. Apply pending Prisma migrations on a fresh database or after pulling new migrations:
-   ```sh
    bun run db:migrate:status
    bun run db:migrate:deploy
-   bun run db:migrate:status
    ```
-
-> **Local safety:** Confirm `.env.local` points `DATABASE_URL` to `127.0.0.1:54329` and leave `DIRECT_URL` unset in both `.env.local` and your shell. Prisma migrations prefer `DIRECT_URL` when set.
+   _(Prefer no containers at all? Run native PostgreSQL, e.g. `brew services start postgresql@18 && createdb lesslonely`, and point `DATABASE_URL` in `.env.local` to `postgresql://localhost:5432/lesslonely`.)_
 
 ## Deterministic Local Bootstrap (Same Command as CI)
 
