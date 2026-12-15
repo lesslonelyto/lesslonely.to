@@ -121,10 +121,11 @@ flowchart LR
   Drift -->|"On schema drift / sync error"| Issue
 ```
 
-### 3. Event Calendar Rendering
+### 3. Event Calendar & Map Discovery Rendering
 
-1. `apps/web/app/page.tsx` (`force-dynamic`) queries PostgreSQL for all events with `hasNotionPage = true` and renders upcoming dated events in a timeline plus undated events, filtered optionally by category ID.
-2. Event timestamps are displayed strictly in `America/Toronto` via `apps/web/lib/toronto.ts`; category badges bind `data-event-category-color` to the CSS tokens in `apps/web/app/globals.css`.
+1. `apps/web/app/page.tsx` (`force-dynamic`) queries PostgreSQL for active events (`hasNotionPage = true`), supporting URL-synced filters for view (`list` | `map`), category (`category`), date range (`all` | `today` | `week`), and price (`free`).
+2. List view renders upcoming dated events in a timeline plus undated events; Map view (`?view=map`) lazy-loads `apps/web/app/event-map-view.tsx` via `next/dynamic` (`ssr: false`, 0 KB added to List view), grouping events with numeric `Event.place` coordinates into numbered venue pins with opt-in `Near me` geolocation and one-tap Directions links.
+3. Event timestamps and human-relatable relative labels (`Happening now`, `Starts in 45 min`, `Tomorrow`, `In 3 days`) are computed strictly in `America/Toronto` via `apps/web/lib/toronto.ts`; category badges bind `data-event-category-color` to the CSS tokens in `apps/web/app/globals.css`.
 
 ## Useful Code References
 

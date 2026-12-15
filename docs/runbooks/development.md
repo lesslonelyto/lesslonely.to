@@ -117,6 +117,13 @@ bun run shadcn -- --version
 bun run shadcn -- add <component>
 ```
 
+### Local Dev Gotchas
+
+- **Lockfile compatibility (`bun@1.4.5`):** Always use `bun@1.4.5` (`mise exec -- bun add ...` or `bunx bun@1.4.5 install`) when changing dependencies or `bun.lock`. Older system Bun (`1.3.x`) drops nested `overrides` from `package.json`, causing CI's `bun install --frozen-lockfile` to fail.
+- **Restart `bun run dev` after `bun run build`:** Running `bun run build` overwrites `apps/web/.next/` chunks while `next dev` is running, causing blank pages or 404 chunk errors until `bun run dev` is restarted.
+- **Use `http://localhost:3000`, not `http://127.0.0.1:3000`:** Next.js 16 dev cross-origin checks return HTTP `403` for `/__nextjs_font/*` and block client hydration on `127.0.0.1`.
+- **Local theme isolation:** `ThemeProvider` in `apps/web/app/layout.tsx` uses `storageKey="lesslonely-theme"` so `localhost:3000` does not inherit `localStorage.theme="dark"` from other local apps.
+
 ## Prisma Schema & Migrations
 
 Model summary (see `packages/db/prisma/schema.prisma`):

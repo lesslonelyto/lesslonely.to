@@ -22,13 +22,15 @@ Every invariant below has a stable rule ID (`LL-DS-XX`). Automated checks live i
 
 ## Human Review Checklist (Visual & UX)
 
-Automated tests catch token and structural drift, not visual composition. Before merging any UI change, verify on a Vercel Preview or local dev server at both mobile (`390px`) and desktop (`1280px`) widths:
+Automated tests catch token and structural drift, not visual composition or runtime rendering failures (blank maps, hydration races, clipped controls). **Never claim a UI change is ready without visually inspecting real browser renders** on `http://localhost:3000` or a Vercel Preview at both mobile (`390px`) and desktop (`1280px`) widths with browser console errors checked:
 
-- [ ] Readable contrast on both light and dark backgrounds (4.5:1 normal text, 3:1 large text / UI indicators).
-- [ ] Single focused column (`max-w-xl`) with no accidental horizontal scroll or clipped text for long event/host names.
+- [ ] **Real-browser visual verification completed:** Inspected live desktop (`1280px`) and mobile (`390px`) screenshots/renders with zero console errors and zero horizontal overflow.
+- [ ] Readable contrast on both light and dark backgrounds (4.5:1 normal text, 3:1 large text / UI indicators — especially active tab/toggle states).
+- [ ] Single focused column (`max-w-xl`) with no accidental horizontal scroll or clipped text for long event/host/venue names.
+- [ ] Interactive map (when touched) renders map tiles/terrain, pins, and controls cleanly without API keys (MapLibre GL `5.x` inline worker + OSM raster fallback, lazy-loaded via `next/dynamic` `ssr: false`).
 - [ ] Keyboard focus order, Escape handling for dialogs, and accessible names on interactive buttons/links.
 - [ ] Empty and undated states render cleanly ("No events yet.", "Date to be announced.").
-- [ ] User-facing copy contains no internal IDs, `snake_case` keys, or developer jargon.
+- [ ] User-facing copy contains no internal IDs, `snake_case` keys, duplicate venue/time strings, or developer jargon.
 
 ## Ratchet & Regression Policy
 
