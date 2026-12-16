@@ -16,7 +16,7 @@
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",
     "typecheck": "bun --filter @lesslonely/db generate && bun --filter @lesslonely/db typecheck && bun --filter @lesslonely/notion typecheck && bun --filter @lesslonely/web typecheck",
-    "test": "bun --filter @lesslonely/db generate && node --test 'apps/web/lib/**/*.test.ts' 'packages/notion/src/**/*.test.ts'",
+    "test": "bun --filter @lesslonely/db generate && node --test 'apps/web/lib/**/*.test.ts' 'packages/db/src/**/*.test.ts' 'packages/notion/src/**/*.test.ts'",
     "prepare": "node .husky/install.mjs",
     "db:up": "sh tooling/postgres.sh",
     "db:generate": "bun --filter @lesslonely/db generate",

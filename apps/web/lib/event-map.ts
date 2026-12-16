@@ -1,3 +1,4 @@
+import { parsePageParam } from "./pagination.ts"
 import { torontoDateTime, torontoStartOfDay } from "./toronto.ts"
 
 export type EventViewMode = "list" | "map"
@@ -10,6 +11,8 @@ export type HomepageFilters = {
   when: EventWhenFilter
   day: string | null
   price: EventPriceFilter
+  q: string
+  page: number
 }
 
 export type DateRibbonDay = {
@@ -103,12 +106,15 @@ export function parseHomepageFilters(searchParams: {
   when?: string | string[]
   day?: string | string[]
   price?: string | string[]
+  q?: string | string[]
+  page?: string | string[]
 }): HomepageFilters {
   const rawView = firstParam(searchParams.view)
   const rawCategory = firstParam(searchParams.category)
   const rawWhen = firstParam(searchParams.when)
   const rawDay = firstParam(searchParams.day)
   const rawPrice = firstParam(searchParams.price)
+  const rawQuery = firstParam(searchParams.q)
 
   const day = rawDay && ISO_DAY_PATTERN.test(rawDay) ? rawDay : null
   const validWhen: EventWhenFilter =
@@ -118,6 +124,9 @@ export function parseHomepageFilters(searchParams: {
     rawWhen === "later"
       ? rawWhen
       : "all"
+  const q = rawQuery
+    ? rawQuery.replaceAll("\0", "").trim().replace(/\s+/g, " ").slice(0, 100)
+    : ""
 
   return {
     view: rawView === "map" ? "map" : "list",
@@ -125,6 +134,8 @@ export function parseHomepageFilters(searchParams: {
     when: day ? "all" : validWhen,
     day,
     price: rawPrice === "free" ? "free" : "all",
+    q,
+    page: parsePageParam(searchParams.page),
   }
 }
 
