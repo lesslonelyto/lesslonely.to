@@ -92,7 +92,13 @@ const RASTER_FALLBACK_STYLE: StyleSpecification = {
   ],
 }
 
-type UserCoords = { lat: number; lon: number }
+import {
+  getCachedUserCoords,
+  getGrantedUserCoords,
+  setCachedUserCoords,
+  subscribeUserCoords,
+  type UserCoords,
+} from "@/lib/user-location"
 
 type EventMapViewProps = {
   events: MapEvent[]
@@ -189,9 +195,19 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
   const [selectedSeriesDate, setSelectedSeriesDate] = useState<
     Record<string, string>
   >({})
-  const [userCoords, setUserCoords] = useState<UserCoords | null>(null)
+  const [userCoords, setUserCoords] = useState<UserCoords | null>(() =>
+    getCachedUserCoords()
+  )
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const unsubscribe = subscribeUserCoords(setUserCoords)
+    void getGrantedUserCoords().then((coords) => {
+      if (coords) setUserCoords(coords)
+    })
+    return unsubscribe
+  }, [])
 
   const hasEvents = events.length > 0
   const venues = useMemo(() => groupEventsByVenue(events), [events])
@@ -426,6 +442,7 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
           lat: position.coords.latitude,
           lon: position.coords.longitude,
         }
+        setCachedUserCoords(coords)
         setUserCoords(coords)
         setLocating(false)
 

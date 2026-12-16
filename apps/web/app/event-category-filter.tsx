@@ -47,6 +47,7 @@ export function EventCategoryFilter({
     const params = new URLSearchParams(currentQuery)
     if (next && next !== ALL_CATEGORIES) params.set("category", next)
     else params.delete("category")
+    params.delete("page")
 
     const query = params.toString()
     if (query !== currentQuery) {

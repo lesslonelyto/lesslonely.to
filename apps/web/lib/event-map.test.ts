@@ -21,13 +21,15 @@ import {
   type MapEvent,
 } from "./event-map.ts"
 
-test("parseHomepageFilters validates view, category, when, day, and price params", () => {
+test("parseHomepageFilters validates view, category, when, day, price, q, and page params", () => {
   assert.deepEqual(parseHomepageFilters({}), {
     view: "list",
     categoryId: null,
     when: "all",
     day: null,
     price: "all",
+    q: "",
+    page: 1,
   })
 
   assert.deepEqual(
@@ -36,6 +38,8 @@ test("parseHomepageFilters validates view, category, when, day, and price params
       category: "cat-123",
       when: "next-week",
       price: "free",
+      q: "  reading   night ",
+      page: "2",
     }),
     {
       view: "map",
@@ -43,6 +47,8 @@ test("parseHomepageFilters validates view, category, when, day, and price params
       when: "next-week",
       day: null,
       price: "free",
+      q: "reading night",
+      page: 2,
     }
   )
 
@@ -58,6 +64,8 @@ test("parseHomepageFilters validates view, category, when, day, and price params
       when: "all",
       day: "2026-12-19",
       price: "all",
+      q: "",
+      page: 1,
     }
   )
 
@@ -68,6 +76,8 @@ test("parseHomepageFilters validates view, category, when, day, and price params
       when: "month",
       day: "invalid-day",
       price: "paid",
+      q: "hello\0world",
+      page: "-5",
     }),
     {
       view: "list",
@@ -75,6 +85,8 @@ test("parseHomepageFilters validates view, category, when, day, and price params
       when: "all",
       day: null,
       price: "all",
+      q: "helloworld",
+      page: 1,
     }
   )
 })

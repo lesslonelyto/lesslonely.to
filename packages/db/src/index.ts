@@ -2,6 +2,13 @@ import assert from "node:assert/strict"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { PrismaClient } from "../generated/prisma/client.ts"
 
+export {
+  buildPrefixTsQuery,
+  normalizeSearchQuery,
+  searchEventIds,
+  searchHostIds,
+  type SearchMatch,
+} from "./search.ts"
 export { Prisma, PrismaClient } from "../generated/prisma/client.ts"
 export type {
   Event,

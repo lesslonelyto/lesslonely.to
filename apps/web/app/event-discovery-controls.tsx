@@ -15,12 +15,14 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { SearchDialog } from "./search-dialog"
 
 type EventDiscoveryControlsProps = {
   view: EventViewMode
   when: EventWhenFilter
   day: string | null
   price: EventPriceFilter
+  query: string
   mappedCount: number
   dateRibbon: DateRibbonSummary
 }
@@ -33,6 +35,7 @@ export function EventDiscoveryControls({
   when,
   day,
   price,
+  query,
   mappedCount,
   dateRibbon,
 }: EventDiscoveryControlsProps) {
@@ -46,6 +49,7 @@ export function EventDiscoveryControls({
       if (value === null) params.delete(key)
       else params.set(key, value)
     }
+    params.delete("page")
     const nextQuery = params.toString()
     if (nextQuery !== currentQuery) {
       router.push(nextQuery ? `/?${nextQuery}` : "/", { scroll: false })
@@ -59,8 +63,8 @@ export function EventDiscoveryControls({
     dateRibbon.allCount > 0 || Boolean(day) || when !== "all"
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
         <ToggleGroup
           aria-label="Event view mode"
           size="sm"
@@ -98,23 +102,32 @@ export function EventDiscoveryControls({
           </ToggleGroupItem>
         </ToggleGroup>
 
-        <Button
-          type="button"
-          size="sm"
-          variant={price === "free" ? "default" : "secondary"}
-          aria-pressed={price === "free"}
-          className="rounded-lg border border-border/70 font-heading font-medium shadow-xs"
-          onClick={() =>
-            updateParams({ price: price === "free" ? null : "free" })
-          }
-        >
-          <HugeiconsIcon
-            icon={Ticket01Icon}
-            data-icon="inline-start"
-            aria-hidden="true"
+        <div className="flex items-center gap-1.5">
+          <SearchDialog
+            basePath="/"
+            initialQuery={query}
+            scope="all"
+            placeholder="Search events, venues, hosts, or topics…"
           />
-          Free
-        </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant={price === "free" ? "default" : "secondary"}
+            aria-pressed={price === "free"}
+            className="rounded-lg border border-border/70 font-heading font-medium shadow-xs"
+            onClick={() =>
+              updateParams({ price: price === "free" ? null : "free" })
+            }
+          >
+            <HugeiconsIcon
+              icon={Ticket01Icon}
+              data-icon="inline-start"
+              aria-hidden="true"
+            />
+            Free
+          </Button>
+        </div>
       </div>
 
       {showDateRibbon && (
@@ -127,13 +140,10 @@ export function EventDiscoveryControls({
             type="button"
             variant={isAllActive ? "default" : "secondary"}
             aria-pressed={isAllActive}
-            className="h-auto shrink-0 flex-col gap-0.5 rounded-xl border border-border/70 px-3 py-1.5 font-heading shadow-xs"
+            className="h-auto shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2.5 py-1 font-heading shadow-xs"
             onClick={() => updateParams({ when: null, day: null })}
           >
-            <span className="text-[10px] font-semibold tracking-wide uppercase opacity-75">
-              Season
-            </span>
-            <span className="text-sm leading-tight font-bold">All</span>
+            <span className="text-xs leading-tight font-bold">All</span>
             <span className="text-[10px] font-semibold opacity-80">
               {dateRibbon.allCount}
             </span>
@@ -151,7 +161,7 @@ export function EventDiscoveryControls({
                 variant={isSelected ? "default" : "secondary"}
                 aria-pressed={isSelected}
                 aria-label={`${bucket.isToday ? "Today" : bucket.weekday} ${bucket.dayNum}, ${bucket.count} ${bucket.count === 1 ? "event" : "events"}`}
-                className="h-auto min-w-[3.4rem] shrink-0 flex-col gap-0.5 rounded-xl border border-border/70 px-2.5 py-1.5 font-heading shadow-xs"
+                className="h-auto min-w-[3.25rem] shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2 py-1 font-heading shadow-xs"
                 onClick={() =>
                   updateParams({
                     day: isSelected ? null : bucket.key,
@@ -159,11 +169,10 @@ export function EventDiscoveryControls({
                   })
                 }
               >
-                <span className="text-[10px] font-semibold tracking-wide uppercase opacity-75">
-                  {bucket.isToday ? "Today" : bucket.weekday}
-                </span>
-                <span className="text-sm leading-tight font-bold">
-                  {bucket.dayNum}
+                <span className="text-xs leading-tight font-bold">
+                  {bucket.isToday
+                    ? `Today`
+                    : `${bucket.weekday} ${bucket.dayNum}`}
                 </span>
                 <span
                   aria-hidden="true"
@@ -190,7 +199,7 @@ export function EventDiscoveryControls({
               type="button"
               variant={isNextWeekActive ? "default" : "secondary"}
               aria-pressed={isNextWeekActive}
-              className="h-auto shrink-0 flex-col gap-0.5 rounded-xl border border-border/70 px-3 py-1.5 font-heading shadow-xs"
+              className="h-auto shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2.5 py-1 font-heading shadow-xs"
               onClick={() =>
                 updateParams({
                   when: isNextWeekActive ? null : "next-week",
@@ -198,13 +207,9 @@ export function EventDiscoveryControls({
                 })
               }
             >
-              <span className="text-[10px] font-semibold tracking-wide uppercase opacity-75">
-                {dateRibbon.nextWeek.rangeLabel}
-              </span>
-              <span className="text-sm leading-tight font-bold">Next wk</span>
+              <span className="text-xs leading-tight font-bold">Next wk</span>
               <span className="text-[10px] font-semibold opacity-80">
-                {dateRibbon.nextWeek.count}{" "}
-                {dateRibbon.nextWeek.count === 1 ? "event" : "events"}
+                {dateRibbon.nextWeek.rangeLabel} · {dateRibbon.nextWeek.count}
               </span>
             </Button>
           )}
@@ -214,7 +219,7 @@ export function EventDiscoveryControls({
               type="button"
               variant={isLaterActive ? "default" : "secondary"}
               aria-pressed={isLaterActive}
-              className="h-auto shrink-0 flex-col gap-0.5 rounded-xl border border-border/70 px-3 py-1.5 font-heading shadow-xs"
+              className="h-auto shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2.5 py-1 font-heading shadow-xs"
               onClick={() =>
                 updateParams({
                   when: isLaterActive ? null : "later",
@@ -222,15 +227,11 @@ export function EventDiscoveryControls({
                 })
               }
             >
-              <span className="text-[10px] font-semibold tracking-wide uppercase opacity-75">
-                Later
-              </span>
-              <span className="text-sm leading-tight font-bold">
+              <span className="text-xs leading-tight font-bold">
                 {dateRibbon.later.rangeLabel}
               </span>
               <span className="text-[10px] font-semibold opacity-80">
-                {dateRibbon.later.count}{" "}
-                {dateRibbon.later.count === 1 ? "event" : "events"}
+                {dateRibbon.later.count} later
               </span>
             </Button>
           )}
