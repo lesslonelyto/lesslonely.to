@@ -10,6 +10,14 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -19,11 +27,13 @@ import {
 import { Item, ItemContent, ItemGroup } from "@/components/ui/item"
 import {
   TORONTO_CENTER,
+  appleMapsDirectionsUrl,
   detectDirectionsPlatform,
   directionsUrl,
   formatDistanceKm,
   formatVenueAddress,
   formatVenueDateSpan,
+  googleMapsDirectionsUrl,
   groupEventsByVenue,
   groupVenueEventsBySeries,
   haversineKm,
@@ -179,7 +189,8 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
     getClientPlatform,
     getServerPlatform
   )
-  const openMapInNewTab = platform !== "android"
+  const openMapInNewTab = platform === "desktop"
+  const [directionsOpen, setDirectionsOpen] = useState(false)
 
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -513,7 +524,7 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
 
   return (
     <section aria-label="Toronto event map" className="flex flex-col gap-4">
-      <div className="relative h-[min(60dvh,26rem)] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:h-[26rem]">
+      <div className="relative h-[min(46dvh,21rem)] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:h-[26rem]">
         <div ref={mapContainerRef} className="size-full" />
 
         {/* Top-left compact legend when recurring-series pins are visible */}
@@ -596,35 +607,123 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  size="xs"
-                  variant="default"
-                  nativeButton={false}
-                  role="link"
-                  className="font-heading font-medium"
-                  render={
-                    <a
-                      href={directionsUrl(
-                        {
-                          lat: selectedVenue.lat,
-                          lon: selectedVenue.lon,
-                          name: selectedVenue.venueName,
-                          address: selectedVenue.address,
-                        },
-                        platform
-                      )}
-                      target={openMapInNewTab ? "_blank" : undefined}
-                      rel={openMapInNewTab ? "noopener" : undefined}
+                {platform === "ios" ? (
+                  <Dialog
+                    open={directionsOpen}
+                    onOpenChange={setDirectionsOpen}
+                  >
+                    <DialogTrigger
+                      render={
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="default"
+                          className="font-heading font-medium"
+                        />
+                      }
+                    >
+                      <HugeiconsIcon
+                        icon={Navigation03Icon}
+                        data-icon="inline-start"
+                        aria-hidden="true"
+                      />
+                      Directions
+                    </DialogTrigger>
+                    <DialogContent className="max-w-xs gap-4 overflow-hidden rounded-2xl p-5">
+                      <DialogHeader className="min-w-0 pr-6">
+                        <DialogTitle>Open directions</DialogTitle>
+                        <DialogDescription className="line-clamp-2">
+                          {selectedVenue.venueName}
+                          {selectedVenueAddress
+                            ? ` · ${selectedVenueAddress}`
+                            : ""}
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="flex flex-col gap-2">
+                        <Button
+                          size="default"
+                          variant="default"
+                          nativeButton={false}
+                          role="link"
+                          className="w-full justify-start font-heading font-medium"
+                          onClick={() => setDirectionsOpen(false)}
+                          render={
+                            <a
+                              href={appleMapsDirectionsUrl({
+                                lat: selectedVenue.lat,
+                                lon: selectedVenue.lon,
+                                name: selectedVenue.venueName,
+                                address: selectedVenue.address,
+                              })}
+                            />
+                          }
+                        >
+                          <HugeiconsIcon
+                            icon={Navigation03Icon}
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          Apple Maps
+                        </Button>
+                        <Button
+                          size="default"
+                          variant="secondary"
+                          nativeButton={false}
+                          role="link"
+                          className="w-full justify-start font-heading font-medium"
+                          onClick={() => setDirectionsOpen(false)}
+                          render={
+                            <a
+                              href={googleMapsDirectionsUrl({
+                                lat: selectedVenue.lat,
+                                lon: selectedVenue.lon,
+                                name: selectedVenue.venueName,
+                                address: selectedVenue.address,
+                              })}
+                            />
+                          }
+                        >
+                          <HugeiconsIcon
+                            icon={MapsIcon}
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          Google Maps
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                ) : (
+                  <Button
+                    size="xs"
+                    variant="default"
+                    nativeButton={false}
+                    role="link"
+                    className="font-heading font-medium"
+                    render={
+                      <a
+                        href={directionsUrl(
+                          {
+                            lat: selectedVenue.lat,
+                            lon: selectedVenue.lon,
+                            name: selectedVenue.venueName,
+                            address: selectedVenue.address,
+                          },
+                          platform
+                        )}
+                        target={openMapInNewTab ? "_blank" : undefined}
+                        rel={openMapInNewTab ? "noopener" : undefined}
+                      />
+                    }
+                  >
+                    <HugeiconsIcon
+                      icon={Navigation03Icon}
+                      data-icon="inline-start"
+                      aria-hidden="true"
                     />
-                  }
-                >
-                  <HugeiconsIcon
-                    icon={Navigation03Icon}
-                    data-icon="inline-start"
-                    aria-hidden="true"
-                  />
-                  Directions
-                </Button>
+                    Directions
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="icon-xs"

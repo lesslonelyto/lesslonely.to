@@ -401,31 +401,41 @@ export function detectDirectionsPlatform(
   return "desktop"
 }
 
-function formatGeoLabel(place: EventPlace): string {
-  return place.name || place.address || `${place.lat},${place.lon}`
+function formatDestinationQuery(place: EventPlace): string {
+  return place.address
+    ? place.address
+    : place.name
+      ? `${place.name}, ${place.lat},${place.lon}`
+      : `${place.lat},${place.lon}`
 }
 
-/** RFC 5870 geo: URI that opens the user's native OS map app chooser on Android (OsmAnd, Organic Maps, etc.). */
-export function geoDirectionsUrl(place: EventPlace): string {
-  const coords = `${place.lat},${place.lon}`
-  return `geo:${coords}?q=${coords}(${encodeURIComponent(formatGeoLabel(place))})`
+/** Google Maps Universal Link straight into turn-by-turn / transit directions. */
+export function googleMapsDirectionsUrl(place: EventPlace): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+    formatDestinationQuery(place)
+  )}`
 }
 
-/** OpenStreetMap directions URL (vendor-neutral, tracker-free; works on iOS Safari and desktop where geo: is unsupported). */
-export function openStreetMapDirectionsUrl(place: EventPlace): string {
-  return `https://www.openstreetmap.org/directions?to=${encodeURIComponent(
-    `${place.lat},${place.lon}`
-  )}#map=16/${place.lat}/${place.lon}`
+/** Apple Maps Universal Link that launches the native Apple Maps app on iOS/iPadOS/macOS. */
+export function appleMapsDirectionsUrl(place: EventPlace): string {
+  const params = new URLSearchParams({
+    daddr: formatDestinationQuery(place),
+    ll: `${place.lat},${place.lon}`,
+  })
+  if (place.name) {
+    params.set("q", place.name)
+  }
+  return `https://maps.apple.com/?${params.toString()}`
 }
 
-/** Returns a vendor-neutral directions link: native geo: URI on Android, OpenStreetMap on iOS/desktop. */
+/** Default directions URL: Apple Maps on iOS, Google Maps on Android/desktop. */
 export function directionsUrl(
   place: EventPlace,
   platform: MapDirectionsPlatform = "desktop"
 ): string {
-  return platform === "android"
-    ? geoDirectionsUrl(place)
-    : openStreetMapDirectionsUrl(place)
+  return platform === "ios"
+    ? appleMapsDirectionsUrl(place)
+    : googleMapsDirectionsUrl(place)
 }
 
 export function haversineKm(
