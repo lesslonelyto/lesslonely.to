@@ -1,6 +1,13 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type {
   DateRibbonSummary,
@@ -9,12 +16,14 @@ import type {
   EventWhenFilter,
 } from "@/lib/event-map"
 import {
+  Calendar03Icon,
   ListViewIcon,
   MapsIcon,
   Ticket01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
 import { SearchDialog } from "./search-dialog"
 
 type EventDiscoveryControlsProps = {
@@ -41,6 +50,22 @@ export function EventDiscoveryControls({
 }: EventDiscoveryControlsProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const [datesOpen, setDatesOpen] = useState(false)
+  const dateStripRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const strip = dateStripRef.current
+    const selected = strip?.querySelector('[aria-pressed="true"]')
+    if (!strip || !selected) return
+
+    const viewport = strip.getBoundingClientRect()
+    const item = selected.getBoundingClientRect()
+    if (item.left < viewport.left || item.right > viewport.right) {
+      strip.scrollBy({
+        left: item.left - viewport.left - (viewport.width - item.width) / 2,
+      })
+    }
+  }, [day, when])
 
   function updateParams(updates: Record<string, string | null>) {
     const currentQuery = searchParams.toString()
@@ -59,8 +84,158 @@ export function EventDiscoveryControls({
   const isAllActive = !day && when === "all"
   const isNextWeekActive = !day && when === "next-week"
   const isLaterActive = !day && when === "later"
+  const totalDateSlots =
+    1 +
+    dateRibbon.days.length +
+    (dateRibbon.nextWeek.count > 0 ? 1 : 0) +
+    (dateRibbon.later.count > 0 ? 1 : 0)
+  const showMobileDatePicker = totalDateSlots > 5
   const showDateRibbon =
     dateRibbon.allCount > 0 || Boolean(day) || when !== "all"
+
+  function renderDateButtons(options?: {
+    inDialog?: boolean
+    onPick?: () => void
+  }) {
+    const inDialog = options?.inDialog ?? false
+    const onPick = options?.onPick
+    const itemClass = (active: boolean) =>
+      inDialog
+        ? "h-auto min-w-[3.5rem] shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2.5 py-1.5 font-heading shadow-xs"
+        : `h-auto ${
+            showMobileDatePicker ? "basis-1/5 shrink-0 snap-start" : "flex-1"
+          } flex-col gap-0 rounded-lg px-1 py-1 font-heading transition-colors sm:basis-auto sm:flex-1 sm:px-1.5 ${
+            active
+              ? "shadow-xs"
+              : "bg-transparent text-foreground hover:bg-muted/70"
+          }`
+
+    return (
+      <>
+        <Button
+          type="button"
+          variant={isAllActive ? "default" : inDialog ? "secondary" : "ghost"}
+          aria-pressed={isAllActive}
+          className={itemClass(isAllActive)}
+          onClick={() => {
+            updateParams({ when: null, day: null })
+            onPick?.()
+          }}
+        >
+          <span className="text-xs leading-tight font-bold whitespace-nowrap">
+            All
+          </span>
+          <span className="text-[10px] font-semibold opacity-80">
+            {dateRibbon.allCount}
+          </span>
+        </Button>
+
+        {dateRibbon.days.map((bucket) => {
+          const isSelected =
+            day === bucket.key || (!day && when === "today" && bucket.isToday)
+          const dotCount = Math.min(bucket.count, 4)
+
+          return (
+            <Button
+              key={bucket.key}
+              type="button"
+              variant={
+                isSelected ? "default" : inDialog ? "secondary" : "ghost"
+              }
+              aria-pressed={isSelected}
+              aria-label={`${bucket.isToday ? "Today" : bucket.weekday} ${bucket.dayNum}, ${bucket.count} ${bucket.count === 1 ? "event" : "events"}`}
+              className={itemClass(isSelected)}
+              onClick={() => {
+                updateParams({
+                  day: isSelected ? null : bucket.key,
+                  when: null,
+                })
+                onPick?.()
+              }}
+            >
+              <span className="text-xs leading-tight font-bold whitespace-nowrap">
+                {bucket.isToday
+                  ? "Today"
+                  : `${bucket.weekday} ${bucket.dayNum}`}
+              </span>
+              <span
+                aria-hidden="true"
+                className="flex items-center gap-0.5 text-[10px] font-semibold opacity-85"
+              >
+                {Array.from({ length: dotCount }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={
+                      isSelected
+                        ? "size-1 rounded-full bg-primary-foreground"
+                        : "size-1 rounded-full bg-primary"
+                    }
+                  />
+                ))}
+                <span className="ml-0.5">{bucket.count}</span>
+              </span>
+            </Button>
+          )
+        })}
+
+        {dateRibbon.nextWeek.count > 0 && (
+          <Button
+            type="button"
+            variant={
+              isNextWeekActive ? "default" : inDialog ? "secondary" : "ghost"
+            }
+            aria-pressed={isNextWeekActive}
+            aria-label={`Next week, ${dateRibbon.nextWeek.rangeLabel}, ${dateRibbon.nextWeek.count} events`}
+            className={itemClass(isNextWeekActive)}
+            onClick={() => {
+              updateParams({
+                when: isNextWeekActive ? null : "next-week",
+                day: null,
+              })
+              onPick?.()
+            }}
+          >
+            <span className="text-xs leading-tight font-bold whitespace-nowrap">
+              Next wk
+            </span>
+            <span className="text-[10px] font-semibold whitespace-nowrap opacity-80">
+              {inDialog
+                ? `${dateRibbon.nextWeek.rangeLabel} · ${dateRibbon.nextWeek.count}`
+                : dateRibbon.nextWeek.count}
+            </span>
+          </Button>
+        )}
+
+        {dateRibbon.later.count > 0 && (
+          <Button
+            type="button"
+            variant={
+              isLaterActive ? "default" : inDialog ? "secondary" : "ghost"
+            }
+            aria-pressed={isLaterActive}
+            aria-label={`Later, ${dateRibbon.later.rangeLabel}, ${dateRibbon.later.count} events`}
+            className={itemClass(isLaterActive)}
+            onClick={() => {
+              updateParams({
+                when: isLaterActive ? null : "later",
+                day: null,
+              })
+              onPick?.()
+            }}
+          >
+            <span className="text-xs leading-tight font-bold whitespace-nowrap">
+              {inDialog ? dateRibbon.later.rangeLabel : "Later"}
+            </span>
+            <span className="text-[10px] font-semibold whitespace-nowrap opacity-80">
+              {inDialog
+                ? `${dateRibbon.later.count} later`
+                : dateRibbon.later.count}
+            </span>
+          </Button>
+        )}
+      </>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -131,111 +306,54 @@ export function EventDiscoveryControls({
       </div>
 
       {showDateRibbon && (
-        <div
-          role="group"
-          aria-label="Browse events by date"
-          className="ll-ribbon-scroll flex max-w-full items-stretch gap-1.5 overflow-x-auto pb-0.5"
-        >
-          <Button
-            type="button"
-            variant={isAllActive ? "default" : "secondary"}
-            aria-pressed={isAllActive}
-            className="h-auto shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2.5 py-1 font-heading shadow-xs"
-            onClick={() => updateParams({ when: null, day: null })}
-          >
-            <span className="text-xs leading-tight font-bold">All</span>
-            <span className="text-[10px] font-semibold opacity-80">
-              {dateRibbon.allCount}
-            </span>
-          </Button>
-
-          {dateRibbon.days.map((bucket) => {
-            const isSelected =
-              day === bucket.key || (!day && when === "today" && bucket.isToday)
-            const dotCount = Math.min(bucket.count, 4)
-
-            return (
-              <Button
-                key={bucket.key}
-                type="button"
-                variant={isSelected ? "default" : "secondary"}
-                aria-pressed={isSelected}
-                aria-label={`${bucket.isToday ? "Today" : bucket.weekday} ${bucket.dayNum}, ${bucket.count} ${bucket.count === 1 ? "event" : "events"}`}
-                className="h-auto min-w-[3.25rem] shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2 py-1 font-heading shadow-xs"
-                onClick={() =>
-                  updateParams({
-                    day: isSelected ? null : bucket.key,
-                    when: null,
-                  })
-                }
-              >
-                <span className="text-xs leading-tight font-bold">
-                  {bucket.isToday
-                    ? `Today`
-                    : `${bucket.weekday} ${bucket.dayNum}`}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="flex items-center gap-0.5 text-[10px] font-semibold opacity-85"
-                >
-                  {Array.from({ length: dotCount }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className={
-                        isSelected
-                          ? "size-1 rounded-full bg-primary-foreground"
-                          : "size-1 rounded-full bg-primary"
-                      }
+        <Dialog open={datesOpen} onOpenChange={setDatesOpen}>
+          <div className="flex min-w-0 items-center rounded-xl border border-border/70 bg-card/85 p-1 shadow-xs backdrop-blur-sm">
+            <div
+              ref={dateStripRef}
+              role="group"
+              aria-label="Browse events by date"
+              className="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory items-stretch overflow-x-auto sm:gap-0.5 sm:overflow-visible"
+            >
+              {renderDateButtons()}
+            </div>
+            {showMobileDatePicker && (
+              <div className="ml-1 flex shrink-0 items-center border-l border-border/60 pl-1 sm:hidden">
+                <DialogTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="See all dates"
+                      className="rounded-lg text-muted-foreground hover:text-foreground"
                     />
-                  ))}
-                  <span className="ml-0.5">{bucket.count}</span>
-                </span>
-              </Button>
-            )
-          })}
-
-          {dateRibbon.nextWeek.count > 0 && (
-            <Button
-              type="button"
-              variant={isNextWeekActive ? "default" : "secondary"}
-              aria-pressed={isNextWeekActive}
-              className="h-auto shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2.5 py-1 font-heading shadow-xs"
-              onClick={() =>
-                updateParams({
-                  when: isNextWeekActive ? null : "next-week",
-                  day: null,
-                })
-              }
+                  }
+                >
+                  <HugeiconsIcon
+                    icon={Calendar03Icon}
+                    className="size-4"
+                    aria-hidden="true"
+                  />
+                </DialogTrigger>
+              </div>
+            )}
+          </div>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>All dates</DialogTitle>
+            </DialogHeader>
+            <div
+              role="group"
+              aria-label="All dates"
+              className="flex flex-wrap items-stretch gap-2"
             >
-              <span className="text-xs leading-tight font-bold">Next wk</span>
-              <span className="text-[10px] font-semibold opacity-80">
-                {dateRibbon.nextWeek.rangeLabel} · {dateRibbon.nextWeek.count}
-              </span>
-            </Button>
-          )}
-
-          {dateRibbon.later.count > 0 && (
-            <Button
-              type="button"
-              variant={isLaterActive ? "default" : "secondary"}
-              aria-pressed={isLaterActive}
-              className="h-auto shrink-0 flex-col gap-0 rounded-xl border border-border/70 px-2.5 py-1 font-heading shadow-xs"
-              onClick={() =>
-                updateParams({
-                  when: isLaterActive ? null : "later",
-                  day: null,
-                })
-              }
-            >
-              <span className="text-xs leading-tight font-bold">
-                {dateRibbon.later.rangeLabel}
-              </span>
-              <span className="text-[10px] font-semibold opacity-80">
-                {dateRibbon.later.count} later
-              </span>
-            </Button>
-          )}
-        </div>
+              {renderDateButtons({
+                inDialog: true,
+                onPick: () => setDatesOpen(false),
+              })}
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   )

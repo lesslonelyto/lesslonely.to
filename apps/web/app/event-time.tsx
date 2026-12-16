@@ -33,13 +33,18 @@ export const EventTime: FC<EventTimeProps> = ({
       dateTime={startsAt.toISOString()}
       className={cn("inline-flex flex-wrap items-center gap-x-1.5", className)}
     >
-      <span>
+      <span className="whitespace-nowrap">
         {torontoDateTime(startsAt).toFormat("h:mm a", { locale: "en-US" })}
       </span>
       {relative && (
         <>
           <span aria-hidden="true">·</span>
-          <span className={cn(isSoon && "font-semibold text-primary")}>
+          <span
+            className={cn(
+              "whitespace-nowrap",
+              isSoon && "font-semibold text-primary"
+            )}
+          >
             {relative}
           </span>
         </>
