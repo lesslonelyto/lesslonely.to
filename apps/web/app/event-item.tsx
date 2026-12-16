@@ -2,6 +2,7 @@ import {
   Item,
   ItemContent,
   ItemDescription,
+  ItemFooter,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
@@ -49,11 +50,11 @@ export const EventItem: FC<EventItemProps> = ({
   return (
     <Item
       variant="muted"
-      className={cn("event-item items-start", className)}
+      className={cn("event-item items-start gap-y-2.5", className)}
       {...otherProps}
       render={
         <a href={withLumaSource(url)} target="_blank" rel="noopener">
-          <ItemContent>
+          <ItemContent className="min-w-0">
             {event.startsAt && (
               <EventTime
                 startsAt={event.startsAt}
@@ -67,22 +68,6 @@ export const EventItem: FC<EventItemProps> = ({
             {event.description && (
               <ItemDescription>{event.description}</ItemDescription>
             )}
-            <div className="mt-1 flex flex-wrap gap-1">
-              <EventPriceBadge
-                className="font-heading font-medium"
-                minPrice={toPriceNumber(event.priceMin)}
-                maxPrice={toPriceNumber(event.priceMax)}
-              />
-              {event.categories.map(({ notionId, name, color }) => (
-                <Badge
-                  key={notionId}
-                  data-event-category-color={color}
-                  className="font-heading font-medium"
-                >
-                  {name}
-                </Badge>
-              ))}
-            </div>
           </ItemContent>
           {cover?.src && (
             <ItemMedia>
@@ -99,6 +84,22 @@ export const EventItem: FC<EventItemProps> = ({
               />
             </ItemMedia>
           )}
+          <ItemFooter className="no-scrollbar min-w-0 scroll-fade-r justify-start gap-1 overflow-x-auto scroll-fade-4">
+            <EventPriceBadge
+              className="shrink-0 font-heading font-medium whitespace-nowrap"
+              minPrice={toPriceNumber(event.priceMin)}
+              maxPrice={toPriceNumber(event.priceMax)}
+            />
+            {event.categories.map(({ notionId, name, color }) => (
+              <Badge
+                key={notionId}
+                data-event-category-color={color}
+                className="shrink-0 font-heading font-medium whitespace-nowrap"
+              >
+                {name}
+              </Badge>
+            ))}
+          </ItemFooter>
         </a>
       }
     />

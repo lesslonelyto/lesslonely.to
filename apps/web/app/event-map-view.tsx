@@ -857,22 +857,28 @@ export function EventMapView({ events, unmappedCount }: EventMapViewProps) {
                       url={activeEvent.url}
                     />
                     {activeEvent.hosts.length > 0 && (
-                      <Item className="py-1">
-                        <ItemContent className="flex-row flex-wrap items-center gap-2 text-sm">
-                          <span className="font-heading">Hosted by:</span>
-                          {activeEvent.hosts.map((host) => (
-                            <Button
-                              key={host.notionId}
-                              variant="secondary"
-                              size="xs"
-                              nativeButton={false}
-                              role="link"
-                              className="bg-muted/50 font-heading font-medium"
-                              render={<Link href={`/hosts/${host.notionId}`} />}
-                            >
-                              {host.name}
-                            </Button>
-                          ))}
+                      <Item className="py-1 pr-0">
+                        <ItemContent className="min-w-0 flex-row items-center gap-2 text-sm">
+                          <span className="shrink-0 font-heading whitespace-nowrap">
+                            Hosted by:
+                          </span>
+                          <div className="no-scrollbar flex min-w-0 flex-1 scroll-fade-r items-center gap-1.5 overflow-x-auto py-0.5 pr-4 scroll-fade-4">
+                            {activeEvent.hosts.map((host) => (
+                              <Button
+                                key={host.notionId}
+                                variant="secondary"
+                                size="xs"
+                                nativeButton={false}
+                                role="link"
+                                className="shrink-0 bg-muted/50 font-heading font-medium whitespace-nowrap"
+                                render={
+                                  <Link href={`/hosts/${host.notionId}`} />
+                                }
+                              >
+                                {host.name}
+                              </Button>
+                            ))}
+                          </div>
                         </ItemContent>
                       </Item>
                     )}

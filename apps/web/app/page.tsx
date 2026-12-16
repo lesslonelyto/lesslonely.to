@@ -319,28 +319,30 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                           <div key={event.notionId} role="listitem">
                             <EventItem event={event} url={event.url} />
                             {event.hosts.length > 0 && (
-                              <Item className="py-2">
-                                <ItemContent className="flex-row items-center gap-2 text-sm">
-                                  <span className="font-heading">
+                              <Item className="py-2 pr-0">
+                                <ItemContent className="min-w-0 flex-row items-center gap-2 text-sm">
+                                  <span className="shrink-0 font-heading whitespace-nowrap">
                                     Hosted by:
                                   </span>
-                                  {event.hosts.map((host) => (
-                                    <Button
-                                      key={host.notionId}
-                                      variant="secondary"
-                                      size="xs"
-                                      nativeButton={false}
-                                      role="link"
-                                      className="bg-muted/50 font-heading font-medium"
-                                      render={
-                                        <Link
-                                          href={`/hosts/${host.notionId}`}
-                                        />
-                                      }
-                                    >
-                                      {host.name}
-                                    </Button>
-                                  ))}
+                                  <div className="no-scrollbar flex min-w-0 flex-1 scroll-fade-r items-center gap-1.5 overflow-x-auto py-0.5 pr-4 scroll-fade-4">
+                                    {event.hosts.map((host) => (
+                                      <Button
+                                        key={host.notionId}
+                                        variant="secondary"
+                                        size="xs"
+                                        nativeButton={false}
+                                        role="link"
+                                        className="shrink-0 bg-muted/50 font-heading font-medium whitespace-nowrap"
+                                        render={
+                                          <Link
+                                            href={`/hosts/${host.notionId}`}
+                                          />
+                                        }
+                                      >
+                                        {host.name}
+                                      </Button>
+                                    ))}
+                                  </div>
                                 </ItemContent>
                               </Item>
                             )}
