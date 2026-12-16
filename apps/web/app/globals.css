@@ -265,6 +265,134 @@
   display: none;
 }
 
+@keyframes ll-free-jiggle {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  15% {
+    transform: scale(1.18, 0.86) rotate(-7deg);
+  }
+  30% {
+    transform: scale(0.88, 1.15) rotate(7deg);
+  }
+  45% {
+    transform: scale(1.12, 0.92) rotate(-5deg);
+  }
+  65% {
+    transform: scale(0.96, 1.06) rotate(3deg);
+  }
+  82% {
+    transform: scale(1.03, 0.98) rotate(-1deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes ll-money-pop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.5) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+        calc(-50% + var(--tx, 0px)),
+        calc(-50% + var(--ty, -70px))
+      )
+      scale(1.25) rotate(var(--rot, 20deg));
+  }
+}
+
+@keyframes ll-free-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.ll-free-glam {
+  background-image: linear-gradient(
+    110deg,
+    oklch(0.62 0.22 350),
+    oklch(0.68 0.2 35),
+    oklch(0.75 0.17 85),
+    oklch(0.62 0.22 350)
+  );
+  background-size: 240% 240%;
+  color: oklch(0.99 0 0);
+  border-color: oklch(0.85 0.14 75);
+  box-shadow:
+    0 0 18px oklch(0.65 0.22 350 / 0.55),
+    0 0 34px oklch(0.75 0.18 75 / 0.4);
+  animation: ll-free-shimmer 2.4s ease infinite;
+}
+
+.ll-free-jiggle {
+  animation: ll-free-jiggle 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.ll-free-glam.ll-free-jiggle {
+  animation:
+    ll-free-jiggle 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97),
+    ll-free-shimmer 2.4s ease infinite;
+}
+
+.ll-money-particle {
+  pointer-events: none;
+  position: fixed;
+  z-index: 60;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  animation: ll-money-pop 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes ll-toronto-toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.92);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-50%, -2px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.96);
+  }
+}
+
+.ll-toronto-toast {
+  pointer-events: none;
+  position: fixed;
+  z-index: 60;
+  max-width: calc(100vw - 2rem);
+  animation: ll-toronto-toast 2800ms ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ll-free-glam,
+  .ll-free-jiggle,
+  .ll-money-particle,
+  .ll-toronto-toast {
+    animation: none;
+  }
+}
+
 .ll-map-pin:hover,
 .ll-map-pin:focus-visible {
   transform: scale(1.12);
