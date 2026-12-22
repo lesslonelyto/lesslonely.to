@@ -47,7 +47,6 @@ export async function handleNotionWebhookEvent(
       !timingSafeEqual(Buffer.from(expected), Buffer.from(pathKey))
     )
       return reply(404)
-    if (request.headers.has("X-Notion-Signature")) return reply(503)
 
     const payload: unknown = await request.json().catch(() => null)
     if (!is(payload, subscription)) return reply(400)

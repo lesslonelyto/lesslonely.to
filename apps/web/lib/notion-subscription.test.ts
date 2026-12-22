@@ -15,10 +15,16 @@ const env = {
   VERCEL_PROJECT_NAME: "test",
   NOTION_SETUP_TEAM_ID: "team_test",
 } as const
-function setup(config: NodeJS.ProcessEnv = env, path = key, value = secret) {
+function setup(
+  config: NodeJS.ProcessEnv = env,
+  path = key,
+  value = secret,
+  headers?: HeadersInit
+) {
   return handleNotionWebhookEvent(
     new Request("https://example.org", {
       method: "POST",
+      headers,
       body: JSON.stringify({ verification_token: value }),
     }),
     path,
@@ -83,7 +89,10 @@ test("only production with the correct setup key may initialize once", async (t)
     204
   )
   assert.equal(mock.mock.callCount(), 0)
-  const results = await Promise.all([setup(), setup()])
+  const headers = { "X-Notion-Signature": "sha256=" + "0".repeat(64) }
+  assert.equal((await setup(env, "b".repeat(64), secret, headers)).status, 404)
+  assert.equal((await setup(configured, key, secret, headers)).status, 401)
+  const results = await Promise.all([setup(env, key, secret, headers), setup()])
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 409])
   assert.equal(deployments, 1)
 })
@@ -109,7 +118,7 @@ test("webhook rejects malformed input and ignores unrelated signed events before
     return (await handleNotionWebhookEvent(request, key, config)).status
   }
   assert.equal(await signed("{"), 400)
-  assert.equal(await signed("{}", env), 503)
+  assert.equal(await signed("{}", env), 400)
   assert.equal(
     await signed(JSON.stringify({ verification_token: secret })),
     204
