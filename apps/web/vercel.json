@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "node ../../tooling/affected.mjs --base \"$VERCEL_GIT_PREVIOUS_SHA\" --skip-unless @lesslonely/web",
+  "ignoreCommand": "test \"$VERCEL_ENV\" = preview || node ../../tooling/affected.mjs --base \"$VERCEL_GIT_PREVIOUS_SHA\" --skip-unless @lesslonely/web",
   "buildCommand": "bun run build && bun run prisma:migrate:deploy",
   "functions": {
     "app/api/sync/route.ts": {
