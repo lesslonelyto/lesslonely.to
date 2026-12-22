@@ -2,8 +2,8 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 
 // `/newsletter`, `/join`, and `/donate` are redirects to external services
-// (see `redirects()` in next.config.mjs), so they use plain anchors for a full
-// navigation instead of a client-side route transition.
+// (see `redirects()` in next.config.mjs), so they use plain anchors and open in
+// a new tab, keeping the calendar open behind them.
 const footerLinks = [
   { href: "/newsletter", label: "Newsletter", external: true },
   { href: "/join", label: "Get involved", external: true },
@@ -20,8 +20,9 @@ export function SiteCallsToAction() {
       <Button
         size="lg"
         nativeButton={false}
+        role="link"
         className="font-heading font-medium"
-        render={<a href="/newsletter" />}
+        render={<a href="/newsletter" target="_blank" rel="noopener" />}
       >
         Get the weekly newsletter
       </Button>
@@ -29,8 +30,9 @@ export function SiteCallsToAction() {
         variant="outline"
         size="lg"
         nativeButton={false}
+        role="link"
         className="bg-card/85 font-heading font-medium backdrop-blur-sm hover:bg-card"
-        render={<a href="/join" />}
+        render={<a href="/join" target="_blank" rel="noopener" />}
       >
         Get involved
       </Button>
@@ -49,7 +51,12 @@ export function SiteFooter() {
             return (
               <li key={href}>
                 {external ? (
-                  <a href={href} className={className}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener"
+                    className={className}
+                  >
                     {label}
                   </a>
                 ) : (
