@@ -21,6 +21,7 @@ next-env.d.ts
 # Local environment files and certificates
 .env*
 !/.env.example
+!/apps/courage/.env.example
 *.pem
 
 # Vercel project metadata
@@ -32,3 +33,11 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 .DS_Store
+
+# Courage bot: real settings, chat data and WhatsApp sessions
+/apps/courage/config.json
+/apps/courage/data/
+auth_state/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
