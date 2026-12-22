@@ -56,6 +56,8 @@ export type GetInvolvedSubmission = {
   readonly contactEmail: string | null
   readonly contactPhone: string | null
   readonly lastEditedTime: string | null
+  readonly createdTime: string | null
+  readonly details: SubmissionDetails
 }
 
 export type SchemaDriftIssue = {
@@ -131,6 +133,30 @@ function readPlainText(parts: { plain_text?: string }[] | undefined): string {
     .trim()
 }
 
+function readDetails(
+  properties: Record<string, RawNotionProp>
+): SubmissionDetails {
+  const text = (name: string) =>
+    readPlainText(properties[name]?.rich_text) || undefined
+  const one = (name: string) => properties[name]?.select?.name || undefined
+  const many = (name: string) => {
+    const names = (properties[name]?.multi_select ?? [])
+      .map((option) => option.name ?? "")
+      .filter(Boolean)
+    return names.length > 0 ? names : undefined
+  }
+  const source = one(DETAIL_COLUMNS.source[0])
+  return {
+    about: text(DETAIL_COLUMNS.about[0]),
+    days: many(DETAIL_COLUMNS.days[0]),
+    timeOfDay: many(DETAIL_COLUMNS.timeOfDay[0]),
+    gatheringFrequency: one(DETAIL_COLUMNS.gatheringFrequency[0]),
+    supportFrequency: one(DETAIL_COLUMNS.supportFrequency[0]),
+    anythingElse: text(DETAIL_COLUMNS.anythingElse[0]),
+    source: source === "Form" || source === "WhatsApp" ? source : undefined,
+  }
+}
+
 /**
  * Notion API `2026-12-01` client mirroring `lesslonely.to`'s `sync.ts` conventions:
  * passes `filter_properties`, `archive_status: "active"`, `is_archived`, cursor loop detection,
@@ -140,6 +166,7 @@ export class LessLonelyNotionClient {
   private readonly baseUrl: string
   private readonly fetchImpl: typeof fetch
   readonly getInvolvedDataSourceId: string
+  private cachedGetInvolvedUrl: Promise<string | null> | null = null
   private cachedGetInvolvedProps: Record<string, string> | null = null
 
   constructor(private readonly options: NotionClientOptions) {
@@ -195,6 +222,7 @@ export class LessLonelyNotionClient {
       id: string
       url?: string
       lastEditedTime?: string
+      createdTime?: string
       properties: Record<string, RawNotionProp>
     }>
   > {
@@ -207,6 +235,7 @@ export class LessLonelyNotionClient {
       id: string
       url?: string
       lastEditedTime?: string
+      createdTime?: string
       properties: Record<string, RawNotionProp>
     }> = []
     let cursor: string | undefined
@@ -219,6 +248,7 @@ export class LessLonelyNotionClient {
           id: string
           url?: string
           last_edited_time?: string
+          created_time?: string
           is_archived?: boolean
           archived?: boolean
           in_trash?: boolean
@@ -251,6 +281,7 @@ export class LessLonelyNotionClient {
           id: item.id,
           url: item.url,
           lastEditedTime: item.last_edited_time,
+          createdTime: item.created_time,
           properties: item.properties ?? {},
         })
       }
@@ -394,9 +425,34 @@ export class LessLonelyNotionClient {
       contact: pick(/^contact$/i, "rich_text"),
       contactEmail: pick(/email/i, "email"),
       contactPhone: pick(/phone/i, "phone_number"),
+      ...Object.fromEntries(
+        Object.entries(DETAIL_COLUMNS).map(([key, [column, type]]) => [
+          `detail:${key}`,
+          meta.properties?.[column]?.type === type
+            ? (meta.properties[column]?.id ?? "")
+            : "",
+        ])
+      ),
     }
     this.cachedGetInvolvedProps = resolved
     return resolved
+  }
+
+  /** Link to the sign-ups database, for people who would rather work in Notion. */
+  getInvolvedUrl(): Promise<string | null> {
+    this.cachedGetInvolvedUrl ??= this.request<{
+      parent?: { database_id?: string }
+    }>(`/v1/data_sources/${this.getInvolvedDataSourceId}`, "GET").then(
+      ({ parent }) =>
+        parent?.database_id
+          ? `https://www.notion.so/${parent.database_id.replace(/-/g, "")}`
+          : null,
+      (err) => {
+        this.cachedGetInvolvedUrl = null
+        throw err
+      }
+    )
+    return this.cachedGetInvolvedUrl
   }
 
   async listGetInvolvedSubmissions(
@@ -437,6 +493,8 @@ export class LessLonelyNotionClient {
           ? (findPropById(p, ids.contactPhone)?.phone_number ?? null)
           : null,
         lastEditedTime: page.lastEditedTime ?? null,
+        createdTime: page.createdTime ?? null,
+        details: readDetails(p),
       }
     })
   }

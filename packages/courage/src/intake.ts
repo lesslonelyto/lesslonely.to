@@ -191,7 +191,7 @@ const START =
 const SKIP =
   /^(?:skip|none|no|nope|nah|n\/?a|nothing(?: else)?|not (?:yet|sure(?: yet)?)|no name(?: yet)?|that'?s (?:it|all|everything))[\s.!]*$/i
 const YES =
-  /^(?:yes|y|yep|yeah|yup|ok|okay|sure|correct|confirm|perfect|send|send it|submit|looks (?:good|great|right)|all good|👍.?)(?:[\s,]*(?:please|send it|looks good|thanks))?[\s.!]*$/iu
+  /^(?:yes|y|yep|yeah|yup|ok|okay|sure|correct|confirm|perfect|go|go ahead|go for it|do it|send|send it|submit|looks (?:good|great|right)|all good|👍.?)(?:[\s,]*(?:please|send it|looks good|thanks))?[\s.!]*$/iu
 const CANCEL = /^(?:cancel|stop|quit|never ?mind)[\s.!]*$/i
 // First person only, so describing a peer-support gathering doesn't set it off.
 const CRISIS =

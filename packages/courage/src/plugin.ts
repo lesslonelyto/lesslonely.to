@@ -21,6 +21,7 @@ import {
   type SubmissionDetails,
 } from "./notion-client.ts"
 import { LessLonelyPostgresClient } from "./postgres-client.ts"
+import { createSignUpQueue } from "./sign-up-queue.ts"
 import { createSubmissionDispatcher, isSandboxClient } from "./submissions.ts"
 import {
   createLessLonelyToolPack,
@@ -278,7 +279,7 @@ function summarizeDiffStat(diffStat: string | null): string {
  * Stage 1 defaults:
  * - Only `kanbanEnabled` is ON when `NOTION_API_KEY` (or `kanbanApiKeyEnv`) is present.
  * - `feedsEnabled`, `tallyEnabled`, `vibeCheckEnabled`, `publicEventsEnabled`, `schemaCheckEnabled`
- *   all default to FALSE so unrelated routes/tools/feeds never activate unexpectedly.
+ *   and `signUpQueueEnabled` all default to FALSE so unrelated routes/tools/feeds never activate unexpectedly.
  * - Requires explicit target channel IDs (`opsChannelId` / `kanbanChannelId`) instead of guessing.
  */
 export const plugin: EnginePlugin = {
@@ -331,6 +332,7 @@ export const plugin: EnginePlugin = {
       : []
     const intakeEnabled =
       intakeCfg.enabled === true && intakeChannelIds.length > 0
+    const signUpQueueEnabled = cfg.signUpQueueEnabled === true
     const schemaCheckEnabled =
       cfg.schemaCheckEnabled === true && Boolean(calendarNotionApiKey)
 
@@ -722,8 +724,38 @@ export const plugin: EnginePlugin = {
       )
     }
 
+    const submissionsChannelId =
+      typeof cfg.tallyChannelId === "string" && cfg.tallyChannelId.trim()
+        ? cfg.tallyChannelId.trim()
+        : kanbanChannelId
+    if (
+      signUpQueueEnabled &&
+      (vibeCheckWriteMode !== "full" ||
+        !isSandboxClient(vibeCheckNotion) ||
+        !submissionsChannelId)
+    ) {
+      throw new Error(
+        "lesslonely signUpQueueEnabled needs vibeCheckWriteMode 'full', a sandbox vibeCheckDataSourceId and tallyChannelId (or opsChannelId)."
+      )
+    }
+    const signUpQueue = signUpQueueEnabled
+      ? await createSignUpQueue({
+          engine: ctx.engine,
+          surface: ctx.surface,
+          channelId: submissionsChannelId!,
+          signUps: vibeCheckNotion!,
+          calendar: notion,
+        })
+      : undefined
+    if (signUpQueue) {
+      // Registered before the sign-up chat, so an organizer's "next" is never taken as an answer.
+      ctx.engine.registerMessageInterceptor(signUpQueue.handle)
+      ctx.registerPoller("lesslonely:sign-up-queue", signUpQueue.prepare)
+    }
+
     const toolDeps = {
       engine: ctx.engine,
+      signUpsSection: signUpQueue?.briefSection,
       postgres,
       notion,
       vibeCheckNotion,
@@ -884,7 +916,9 @@ export const plugin: EnginePlugin = {
             }
             await ctx.surface.sendMessage({
               channelId: channel.channelId,
-              text: `Dismissed *${applicantName}*.`,
+              text: signUpQueue
+                ? `Skipping *${applicantName}* for now. They're still on the list.`
+                : `Dismissed *${applicantName}*.`,
             })
             return
           }
@@ -916,12 +950,19 @@ export const plugin: EnginePlugin = {
                 })
                 .catch(() => {})
             }
+            const remaining = await signUpQueue
+              ?.remaining(pageId)
+              .catch(() => undefined)
             await ctx.surface.sendMessage({
               channelId: channel.channelId,
-              text:
+              text: [
                 targetStatus === "Vibe Passed"
                   ? `✅ Marked *${applicantName}* as *Vibe Passed* in Notion (by ${voter.displayName}).`
                   : `Noted. Marked *${applicantName}* as *Vibe Failed* in Notion (by ${voter.displayName}).`,
+                remaining,
+              ]
+                .filter(Boolean)
+                .join("\n"),
             })
             return
           }
@@ -955,6 +996,7 @@ export const plugin: EnginePlugin = {
         postgres,
         notion,
         vibeCheckNotion,
+        signUpsSection: signUpQueue?.briefSection,
       })
     }
 
@@ -1046,7 +1088,13 @@ export const plugin: EnginePlugin = {
       })
     }
 
-    if (vibeCheckPollerEnabled && vibeCheckNotion && kanbanChannelId) {
+    // The queue replaces one card per sign-up.
+    if (
+      vibeCheckPollerEnabled &&
+      vibeCheckNotion &&
+      kanbanChannelId &&
+      !signUpQueue
+    ) {
       const vcPoller = await VibeCheckDispatchPoller.open({
         engine: ctx.engine,
         surface: ctx.surface,
@@ -1063,10 +1111,6 @@ export const plugin: EnginePlugin = {
       })
     }
 
-    const submissionsChannelId =
-      typeof cfg.tallyChannelId === "string" && cfg.tallyChannelId.trim()
-        ? cfg.tallyChannelId.trim()
-        : kanbanChannelId
     if ((tallyEnabled || intakeEnabled) && !submissionsChannelId) {
       throw new Error(
         "lesslonely plugin requires config.tallyChannelId (or opsChannelId) when tallyEnabled or intake is on."
@@ -1079,6 +1123,7 @@ export const plugin: EnginePlugin = {
             surface: ctx.surface,
             channelId: submissionsChannelId!,
             notion: vibeCheckWriteMode === "full" ? vibeCheckNotion : undefined,
+            quiet: signUpQueueEnabled,
           })
         : undefined
 

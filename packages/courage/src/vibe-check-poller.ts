@@ -139,8 +139,8 @@ export class VibeCheckDispatchPoller {
       const actionLine = hasPoll
         ? null
         : this.writesEnabled
-          ? "Once you've met them on Google Meet, tap 👍 to mark them *Vibe Passed* (or 👎 to dismiss)."
-          : "Once you've met them on Google Meet, tap 👍 to log approval (read-only mode), or 👎 to dismiss."
+          ? "Tap 👍 to mark them *Vibe Passed* (or 👎 to dismiss)."
+          : "Tap 👍 to log approval (read-only mode), or 👎 to dismiss."
 
       const details = [
         sub.gatheringName ? `Gathering: *${sub.gatheringName}*` : null,

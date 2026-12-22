@@ -76,12 +76,13 @@ test("the card links to Notion for contact details and never shows them; the pol
       ],
       email: "sam@example.com",
       phone: "4165550100",
+      details: { about: "Text 416-555-0100 or sam@example.com" },
     },
     "https://notion.test/p"
   )
   expect(card).toContain("New supporter wants to join:* Sam x")
   expect(card).toContain("https://notion.test/p")
-  expect(card).not.toMatch(/sam@example|4165550100/)
+  expect(card).not.toMatch(/sam@example|4165550100|555-0100/)
   expect(VIBE_CHECK_POLL_OPTIONS.map((o) => o.label)).toEqual([
     "Mark Vibe Passed",
     "Mark Vibe Failed",

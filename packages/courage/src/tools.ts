@@ -38,6 +38,8 @@ export type LessLonelyToolPackDeps = {
   readonly notion?: LessLonelyNotionClient
   /** Optional separate Notion client for Get Involved vibe checks (e.g. a private Notion Sandbox copy). */
   readonly vibeCheckNotion?: LessLonelyNotionClient
+  /** Sign-up queue summary for the organizer brief. */
+  readonly signUpsSection?: () => Promise<string>
   readonly kanban?: FeatureRequestsKanbanClient
   /**
    * What the bot may change on the Kanban board (default `read_only`):
@@ -1065,6 +1067,7 @@ export function createLessLonelyToolPack(
             postgres: deps.postgres,
             notion: deps.notion,
             vibeCheckNotion: deps.vibeCheckNotion,
+            signUpsSection: deps.signUpsSection,
           }),
         }),
       },
