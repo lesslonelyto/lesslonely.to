@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes"
 
 import "./globals.css"
 import Image from "next/image"
+import { SiteCallsToAction, SiteFooter } from "./site-links"
 import { WinterBackground } from "./winter-background"
 import Link from "next/link"
 
@@ -57,7 +58,9 @@ export default function RootLayout({
                 </div>
               </header>
             </Link>
+            <SiteCallsToAction />
             {children}
+            <SiteFooter />
           </div>
           <WinterBackground />
         </ThemeProvider>
