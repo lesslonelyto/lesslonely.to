@@ -127,6 +127,12 @@ flowchart LR
 2. List view renders upcoming dated events in a timeline plus undated events; Map view (`?view=map`) lazy-loads `apps/web/app/event-map-view.tsx` via `next/dynamic` (`ssr: false`, 0 KB added to List view), grouping events with numeric `Event.place` coordinates into numbered venue pins with opt-in `Near me` geolocation and one-tap Directions links.
 3. Event timestamps and human-relatable relative labels (`Happening now`, `Starts in 45 min`, `Tomorrow`, `In 3 days`) are computed strictly in `America/Toronto` via `apps/web/lib/toronto.ts`; category badges bind `data-event-category-color` to the CSS tokens in `apps/web/app/globals.css`.
 
+### Calendar Feeds
+
+Calendar apps can follow `/calendar.ics` (every event), `/hosts/<id>/calendar.ics`, and `/series/<id>/calendar.ics`. `/events/<id>/calendar.ics` is a one-time copy of a single event. `apps/web/lib/calendar-feed.ts` applies the homepage's publication rule (still in Notion, linked, and dated), so hiding an event on the site also removes it from followed calendars. Past events stay for 30 days. Responses are cached at the edge for 15 minutes because calendar apps poll all day.
+
+Keep these addresses stable: people's calendar apps keep requesting them long after they follow. They must also stay out of `/api/`, which `robots.ts` disallows, because Google Calendar respects `robots.txt`.
+
 ## Useful Code References
 
 - `packages/notion/src/contract.ts` — Mapped Notion source IDs, property IDs/types, and approved category colors.

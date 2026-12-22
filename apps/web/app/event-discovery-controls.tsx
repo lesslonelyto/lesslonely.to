@@ -30,6 +30,7 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from "react"
+import { FollowCalendarMenu } from "./calendar-menu"
 import { SearchDialog } from "./search-dialog"
 
 type MoneyParticle = {
@@ -458,7 +459,9 @@ export function EventDiscoveryControls({
             />
             Map
             {mappedCount > 0 && (
-              <span className="text-xs opacity-80">({mappedCount})</span>
+              <span className="text-xs opacity-80 max-[380px]:hidden">
+                ({mappedCount})
+              </span>
             )}
           </ToggleGroupItem>
         </ToggleGroup>
@@ -469,6 +472,12 @@ export function EventDiscoveryControls({
             initialQuery={query}
             scope="all"
             placeholder="Search events, venues, hosts, or topics…"
+          />
+
+          <FollowCalendarMenu
+            compact
+            follow={{ path: "/calendar.ics", title: "Follow all events" }}
+            className="shrink-0 rounded-lg border border-border/70 shadow-xs"
           />
 
           <Button

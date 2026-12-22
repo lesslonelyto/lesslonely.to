@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button"
 import { database } from "@lesslonely/db"
 import { withLumaSource } from "@/lib/luma-url"
+import { isNotionId } from "@/lib/notion-id"
+import { torontoStartOfDay } from "@/lib/toronto"
 import {
   Calendar03Icon,
   InstagramIcon,
@@ -11,6 +13,13 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import Image from "next/image"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { FollowCalendarMenu } from "../../calendar-menu"
+import {
+  EventTimeline,
+  groupEventsByDay,
+  timelineEventOrder,
+  timelineEventSelect,
+} from "../../event-timeline"
 
 export const dynamic = "force-dynamic"
 
@@ -18,7 +27,7 @@ export default async function HostPage({
   params,
 }: PageProps<"/hosts/[notionId]">) {
   const { notionId } = await params
-  if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(notionId)) notFound()
+  if (!isNotionId(notionId)) notFound()
 
   const host = await database().host.findUnique({
     where: { notionId, hasNotionPage: true },
@@ -30,6 +39,15 @@ export default async function HostPage({
       websiteUrl: true,
       instagramUrl: true,
       lumaCalendarUrl: true,
+      events: {
+        where: {
+          hasNotionPage: true,
+          url: { not: null },
+          startsAt: { gte: torontoStartOfDay().toJSDate() },
+        },
+        select: timelineEventSelect,
+        orderBy: timelineEventOrder,
+      },
     },
   })
   if (!host) notFound()
@@ -129,6 +147,31 @@ export default async function HostPage({
           </Button>
         )}
       </div>
+
+      <section
+        aria-labelledby="upcoming-events"
+        className="flex flex-col gap-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3
+            id="upcoming-events"
+            className="font-heading text-xl font-semibold"
+          >
+            Upcoming events
+          </h3>
+          <FollowCalendarMenu
+            follow={{
+              path: `/hosts/${notionId}/calendar.ics`,
+              title: `Follow ${host.name}`,
+            }}
+          />
+        </div>
+        {host.events.length > 0 ? (
+          <EventTimeline days={groupEventsByDay(host.events)} dayHeading="h4" />
+        ) : (
+          <p className="text-foreground/80">No upcoming events right now.</p>
+        )}
+      </section>
     </main>
   )
 }
