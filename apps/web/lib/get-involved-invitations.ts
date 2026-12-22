@@ -54,7 +54,7 @@ function sendInvitation(
   return sendTemplate(
     apiKey,
     email,
-    { id: "get-involved-follow-up", variables: { respondentName } },
+    { id: "get-involved-invitation-1", variables: { respondentName } },
     key
   )
 }
