@@ -23,17 +23,18 @@ cp .env.example .env.local
 
 Both `apps/web/next.config.mjs`, `packages/db/prisma.config.ts`, and root CLI scripts (`db:check`, `notion:*`) automatically read the root `.env.local`.
 
-| Variable                | Required For                                                       | Notes                                                                                                             |
-| ----------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`          | Web app, `db:check`, `notion:sync`                                 | Local: `postgresql://lesslonely:lesslonely@127.0.0.1:54329/lesslonely`. Neon: pooled connection URL.              |
-| `DIRECT_URL`            | Prisma migrations on Neon                                          | Leave unset locally (so migrations use `DATABASE_URL`). Set to Neon direct connection URL in Vercel environments. |
-| `NOTION_TOKEN`          | `notion:schema`, `notion:schema:check`, `notion:sync`, `/api/sync` | Notion internal integration token with **Read content** access to Events, Event Series, and Hosts.                |
-| `NOTION_DATABASE_ID`    | `notion:schema`                                                    | Optional; used only for single-database schema inspection.                                                        |
-| `NOTION_DATA_SOURCE_ID` | `notion:schema`                                                    | Optional; disambiguates multi-source Notion databases during inspection.                                          |
-| `NEON_API_KEY`          | `neonctl` (optional)                                               | Optional if using `neonctl auth` interactively; needed for non-interactive Neon dev branch automation.            |
-| `NEON_PROJECT_ID`       | `neonctl` (optional)                                               | Optional; pins the Neon project for `neonctl` (or run `neonctl set-context --project-id <id>` once).              |
-| `TALLY_WEBHOOK_SECRET`  | `/webhooks/get-involved-form-submission`                           | Optional locally; Tally HMAC signing secret for Get Involved follow-up emails.                                    |
-| `RESEND_API_KEY`        | `/webhooks/get-involved-form-submission`                           | Optional locally; sending-enabled Resend API key for template `get-involved-follow-up`.                           |
+| Variable                | Required For                                                                           | Notes                                                                                                                                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | Web app, `db:check`, `notion:sync`                                                     | Local: `postgresql://lesslonely:lesslonely@127.0.0.1:54329/lesslonely`. Neon: pooled connection URL.                                                                                                  |
+| `DIRECT_URL`            | Prisma migrations on Neon                                                              | Leave unset locally (so migrations use `DATABASE_URL`). Set to Neon direct connection URL in Vercel environments.                                                                                     |
+| `NOTION_TOKEN`          | `notion:schema`, `notion:schema:check`, `notion:sync`, `/api/sync`, `/webhooks/notion` | Notion internal integration token with **Read content** access to Events, Event Series, and Hosts. Invitations also require **Read content** and **Update content** on Get Involved Form Submissions. |
+| `NOTION_DATABASE_ID`    | `notion:schema`                                                                        | Optional; used only for single-database schema inspection.                                                                                                                                            |
+| `NOTION_DATA_SOURCE_ID` | `notion:schema`                                                                        | Optional; disambiguates multi-source Notion databases during inspection.                                                                                                                              |
+| `NEON_API_KEY`          | `neonctl` (optional)                                                                   | Optional if using `neonctl auth` interactively; needed for non-interactive Neon dev branch automation.                                                                                                |
+| `NEON_PROJECT_ID`       | `neonctl` (optional)                                                                   | Optional; pins the Neon project for `neonctl` (or run `neonctl set-context --project-id <id>` once).                                                                                                  |
+| `NOTION_WEBHOOK_SECRET` | `/webhooks/notion`                                                                     | Notion subscription verification token for signed events.                                                                                                                                             |
+| `INVITATIONS_START_AT`  | `/webhooks/notion`                                                                     | Fixed UTC rollout cutoff. Required for invitation sends.                                                                                                                                              |
+| `RESEND_API_KEY`        | `/webhooks/notion`                                                                     | Optional locally; sending-enabled Resend API key for template `get-involved-follow-up`.                                                                                                               |
 
 ## Database Setup (Choose One)
 
@@ -170,10 +171,10 @@ bun run notion:sync
 
 `notion:sync` reads all three sources, validates every mapped property ID and type, upserts records atomically into `DATABASE_URL`, and sets `hasNotionPage = false` on rows absent from Notion (including local test fixtures).
 
-## Get Involved Form Follow-Up Webhook
+## Get Involved invitations
 
-Set `TALLY_WEBHOOK_SECRET` and a sending-enabled `RESEND_API_KEY` in `.env.local` for local testing and in the Vercel Production environment before deploying. Publish the Resend template with alias `get-involved-follow-up`, a sender on a verified domain, and a subject. The Tally form needs one required field labeled `Name` and one required Email block; `apps/web/app/webhooks/get-involved-form-submission/route.ts` sends to that address and passes `Name` as `respondentName`.
+Tally creates the row in Get Involved Form Submissions. Notion sends signed `page.created` and `page.properties_updated` events to `POST /webhooks/notion/<setup-secret>`. The handler uses the existing `NOTION_TOKEN` to read the current page and update it after Resend accepts the email. It never inserts pages or copies submissions to PostgreSQL. Calendar sync and schema checks still cover only the three calendar sources.
 
-In the published Tally form, open **Integrations -> Webhooks -> Connect**, set the endpoint URL to `https://lesslonely.to/webhooks/get-involved-form-submission`, paste `TALLY_WEBHOOK_SECRET` into **Add a signing secret**, and leave custom HTTP headers blank ([Tally webhook setup](https://tally.so/help/webhooks)).
+A row qualifies when created on or after `INVITATIONS_START_AT` with Status set to Not Contacted, an empty Invitation Email Sent At, a Respondent Name, a valid Contact Email and a Tally preview URL for form `o9bVDx`. The URL pattern is a filter, so restrict edits to trusted operators. Never log preview URLs or webhook secrets.
 
-To test before deploying, run `bun run dev` and `ngrok http 3000` in separate terminals, point Tally at `<ngrok-https-url>/webhooks/get-involved-form-submission`, submit with your own email, and verify HTTP `204` in Tally's events log plus the personalized email in your inbox ([ngrok webhook testing](https://ngrok.com/docs/share-localhost/webhooks)). Update Tally back to the production URL after deploying.
+Run `node --test apps/web/lib/invitations.test.ts apps/web/lib/notion-subscription.test.ts` for mocked delivery and retry checks. See [production cutover](deployment.md#get-involved-invitation-cutover) for setup.

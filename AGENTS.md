@@ -4,7 +4,7 @@
 
 Monorepo for **One Less Lonely Winter** (`lesslonely.to`), a Toronto community event calendar and related tooling. Uses Bun workspaces (`bun@1.4.5`) and Node.js (`>=22.18`, pinned to `22.23.5` in `mise.toml`):
 
-- `apps/web` (`@lesslonely/web`) — Next.js 16.5 App Router calendar site, host directory, private Vercel schedule route (`/api/sync`), and Tally/Resend follow-up webhook (`/webhooks/get-involved-form-submission`).
+- `apps/web` (`@lesslonely/web`) — Next.js 16.5 App Router calendar site, host directory, private Vercel schedule route (`/api/sync`), and Notion/Resend invitation webhook (`/webhooks/notion`).
 - `packages/db` (`@lesslonely/db`) — Prisma 7 schema, PostgreSQL migrations, generated client, and DB connection singleton.
 - `packages/notion` (`@lesslonely/notion`) — Declarative Notion schema contract, live drift validator, and one-way Notion-to-PostgreSQL importer.
 - `tooling/` — Local infrastructure helpers (e.g., Podman PostgreSQL 18.7 script).
