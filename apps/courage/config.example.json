@@ -1,0 +1,49 @@
+{
+  "botName": "Courage",
+  "botAliases": ["courage", "bot"],
+  "channels": [
+    {
+      "channelId": "120363000000000001@g.us",
+      "name": "site-requests",
+      "mode": "ops",
+      "allowedRoles": ["admin", "organizer"],
+      "allowOpsMemory": true,
+      "requireMention": true
+    }
+  ],
+  "people": [
+    {
+      "id": "admin:robin",
+      "displayName": "Robin",
+      "roles": ["admin", "organizer"],
+      "aliases": ["wa:pn:14165550100@s.whatsapp.net"]
+    }
+  ],
+  "plugins": [
+    {
+      "module": "@lesslonely/courage",
+      "enabled": true,
+      "config": {
+        "kanbanEnabled": true,
+        "kanbanChannelId": "120363000000000001@g.us",
+        "kanbanBoardId": "437d87c5-7a36-80af-a8f6-dfd1efc01431",
+        "kanbanWriteMode": "create_only",
+        "kanbanTriggerStatuses": [
+          "Ready for Courage",
+          "Ready for Bot",
+          "Queued for Courage"
+        ],
+        "feedsEnabled": false,
+        "tallyEnabled": false,
+        "vibeCheckEnabled": false,
+        "vibeCheckReadEnabled": false,
+        "publicEventsEnabled": false,
+        "schemaCheckEnabled": false,
+        "intake": {
+          "enabled": false,
+          "channelIds": []
+        }
+      }
+    }
+  ]
+}

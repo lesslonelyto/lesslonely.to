@@ -71,6 +71,35 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Courage is a Bun server: no React, and untyped third-party payloads.
+  {
+    files: [
+      "packages/agent-*/**/*.ts",
+      "packages/courage/**/*.ts",
+      "apps/courage/**/*.ts",
+    ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+      "react-hooks/rules-of-hooks": "off",
+    },
+  },
+  {
+    files: ["packages/agent-*/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@lesslonely/*", "**/apps/**"],
+              message:
+                "packages/agent-* is the generic engine and must not import Less Lonely code.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
   globalIgnores([
     "**/generated/**",

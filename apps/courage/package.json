@@ -1,0 +1,23 @@
+{
+  "name": "@lesslonely/courage-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "start": "bun --env-file=.env.local run src/main.ts",
+    "kanban:inspect": "bun --env-file=.env.local run src/cli/kanban-inspect.ts",
+    "waha:groups": "bun --env-file=.env.local run src/cli/waha-groups.ts",
+    "sandbox:init": "bun --env-file=.env.local run src/cli/sandbox-init.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@agent-engine/core": "workspace:*",
+    "@lesslonely/courage": "workspace:*",
+    "@agent-engine/whatsapp": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.10",
+    "typescript": "^5"
+  }
+}

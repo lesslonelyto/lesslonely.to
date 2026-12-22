@@ -1,0 +1,28 @@
+# Pinned WAHA Core container running the GOWS (whatsmeow) engine on loopback only.
+# Start with: docker compose -f docker-compose.waha.yml --env-file .env.local up -d
+# (or: podman compose -f docker-compose.waha.yml --env-file .env.local up -d)
+services:
+  waha:
+    image: devlikeapro/waha:gows-arm-2026.11.1
+    container_name: courage-waha
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - WHATSAPP_DEFAULT_ENGINE=GOWS
+      - WAHA_API_KEY=${WAHA_API_KEY:?Set WAHA_API_KEY in .env.local}
+      - WHATSAPP_HOOK_URL=http://host.docker.internal:${PORT:-8787}/webhooks/waha
+      # message.any is required for ownNumberMode (operator's own messages); the driver dedupes it against `message`.
+      - WHATSAPP_HOOK_EVENTS=message,message.any,message.reaction,poll.vote,session.status
+      - WHATSAPP_HOOK_HMAC_KEY=${WAHA_WEBHOOK_HMAC_KEY:?Set WAHA_WEBHOOK_HMAC_KEY in .env.local}
+      - WHATSAPP_HOOK_RETRIES_POLICY=linear
+      - WHATSAPP_HOOK_RETRIES_DELAY_SECONDS=2
+      - WHATSAPP_HOOK_RETRIES_ATTEMPTS=15
+      - WHATSAPP_RESTART_ALL_SESSIONS=True
+    volumes:
+      - waha_sessions:/app/.sessions
+
+volumes:
+  waha_sessions:

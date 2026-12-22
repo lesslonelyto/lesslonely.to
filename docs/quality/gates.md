@@ -37,7 +37,7 @@ Installed automatically by `bun install` (`.husky/install.mjs` skips CI and prod
 
 Because `lesslonelyto/lesslonely.to` is a public repository, GitHub Actions runs free on standard `ubuntu-latest` runners.
 
-### `.github/workflows/ci.yml` (runs on PRs and pushes to `staging` and `main`)
+### `.github/workflows/ci.yml` (runs on all PRs, and pushes to `staging` and `main`)
 
 | Job                                                 | What It Verifies                                                                                                                                 |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

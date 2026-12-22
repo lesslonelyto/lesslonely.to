@@ -7,6 +7,7 @@ Monorepo for **One Less Lonely Winter** (`lesslonely.to`), a Toronto community e
 - `apps/web` (`@lesslonely/web`) — Next.js 16.5 App Router calendar site, host directory, private Vercel schedule route (`/api/sync`), and Tally/Resend follow-up webhook (`/webhooks/get-involved-form-submission`).
 - `packages/db` (`@lesslonely/db`) — Prisma 7 schema, PostgreSQL migrations, generated client, and DB connection singleton.
 - `packages/notion` (`@lesslonely/notion`) — Declarative Notion schema contract, live drift validator, and one-way Notion-to-PostgreSQL importer.
+- `apps/courage`, `packages/courage`, `packages/agent-*` — Courage, the WhatsApp bot (Bun runtime and `bun test`), and its engine. See [apps/courage/README.md](apps/courage/README.md).
 - `tooling/` — Local infrastructure helpers (e.g., Podman PostgreSQL 18.7 script).
 - `docs/` — Architecture, design language, quality gates, runbooks, ADRs, learning guides, specs, and plans.
 
@@ -62,6 +63,7 @@ bun run notion:sync             # Run one-way Notion -> PostgreSQL sync directly
 - **Keep Notion contract and sync in lockstep:** `packages/notion/src/contract.ts` is the single source of truth for Notion source IDs, property IDs/types, and approved category colors (`NOTION_CATEGORY_COLORS`). Update contract, sync, tests, and `apps/web/app/globals.css` together.
 - **Investigation before edits on diagnosis questions:** When asked "why" something failed, explain the cause and evidence before making changes unless a fix was explicitly requested.
 - **Low-overhead Neon dev branches for feature work (free-tier aware):** When a contributor with Neon access starts feature or schema work locally, proactively offer to check `neonctl branches list` in `lesslonely-nonprod` (10-branch / 100 CU-hour free-tier cap; never touch `lesslonely-prod`), create a task-named branch (`dev-<handle>-<feature-slug>` off `staging`), wire its pooled `DATABASE_URL` and direct `DIRECT_URL` into gitignored `.env.local`, remember the branch for the task, and offer to delete it once the PR merges (see [docs/runbooks/development.md](docs/runbooks/development.md)). Always confirm before creating/deleting remote branches or editing `.env.local`.
+- **No real people in Courage code:** never commit real phone numbers, WhatsApp IDs, group IDs or server addresses. Tests use `555-01xx` numbers.
 - **Credentials and environment safety:** Keep secrets in gitignored `.env.local`, GitHub Actions secrets, or scoped Vercel environment variables. Never commit credentials or point local commands at Production ([lesslonely.to](https://lesslonely.to)) without explicit confirmation.
 
 ## Completion And Permissions

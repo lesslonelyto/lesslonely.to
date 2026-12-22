@@ -15,8 +15,8 @@
     "lint": "eslint .",
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",
-    "typecheck": "bun --filter @lesslonely/db generate && bun --filter @lesslonely/db typecheck && bun --filter @lesslonely/notion typecheck && bun --filter @lesslonely/web typecheck",
-    "test": "bun --filter @lesslonely/db generate && node --test 'apps/web/lib/**/*.test.ts' 'packages/db/src/**/*.test.ts' 'packages/notion/src/**/*.test.ts'",
+    "typecheck": "bun --filter @lesslonely/db generate && bun --filter @lesslonely/db typecheck && bun --filter @lesslonely/notion typecheck && bun --filter @lesslonely/web typecheck && bun run courage:typecheck",
+    "test": "bun --filter @lesslonely/db generate && node --test 'apps/web/lib/**/*.test.ts' 'packages/db/src/**/*.test.ts' 'packages/notion/src/**/*.test.ts' && bun run courage:test",
     "prepare": "node .husky/install.mjs",
     "db:up": "sh tooling/postgres.sh",
     "db:generate": "bun --filter @lesslonely/db generate",
@@ -35,7 +35,9 @@
     "deploy:preview": "vercel deploy --environment preview --scope lesslonelyto",
     "deploy:prod": "vercel deploy --prod --scope lesslonelyto --yes",
     "test:tooling": "node --test 'tooling/**/*.test.mjs'",
-    "check:all": "bun run format:check && bun run lint && bun run db:validate && bun run typecheck && bun run test && bun run test:tooling"
+    "check:all": "bun run format:check && bun run lint && bun run db:validate && bun run typecheck && bun run test && bun run test:tooling",
+    "courage:typecheck": "bun --filter '@agent-engine/*' --filter '@lesslonely/courage*' typecheck",
+    "courage:test": "bun test packages/agent-core packages/agent-whatsapp packages/agent-pr-worker packages/courage apps/courage"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
