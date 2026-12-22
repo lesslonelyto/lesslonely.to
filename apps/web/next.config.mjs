@@ -20,11 +20,6 @@ const nextConfig = {
   redirects() {
     return [
       {
-        source: "/join",
-        destination: "https://tally.so/r/o9bVDx",
-        permanent: false,
-      },
-      {
         source: "/donate",
         destination:
           "https://www.zeffy.com/en-CA/donation-form/a-less-lonely-toronto-winter",
