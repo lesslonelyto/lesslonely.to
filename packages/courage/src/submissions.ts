@@ -115,8 +115,8 @@ export async function createSubmissionDispatcher(deps: {
   readonly channelId: string
   /** Set only when writing rows is allowed. The live database is refused here and in the client. */
   readonly notion?: LessLonelyNotionClient
-  /** Leave the card to the sign-up queue, which shows people one at a time when an organizer asks. */
-  readonly quiet?: boolean
+  /** Leaves posting to the sign-up queue, and tells it when someone new was saved. */
+  readonly onQueued?: () => void
 }): Promise<{
   find(submissionId: string): Promise<string | undefined>
   submit(
@@ -229,17 +229,17 @@ export async function createSubmissionDispatcher(deps: {
           })
         } catch (err) {
           // Without a card, Notion is the only place anyone would see this sign-up.
-          if (options.requireNotion || deps.quiet) throw err
+          if (options.requireNotion || deps.onQueued) throw err
           console.error(
             "[submissions] failed to save sandbox Notion row:",
             err instanceof Error ? err.message : String(err)
           )
         }
-      } else if (options.requireNotion || deps.quiet) {
+      } else if (options.requireNotion || deps.onQueued) {
         throw new Error("No sandbox sign-ups database is configured.")
       }
 
-      if (deps.quiet) {
+      if (deps.onQueued) {
         const proposalId = `queue:${created!.pageId}`
         const reserved = await db.runCounted(
           "INSERT OR IGNORE INTO lesslonely_tally_submissions (submission_id, proposal_id, received_at) VALUES (?, ?, ?)",
@@ -247,14 +247,14 @@ export async function createSubmissionDispatcher(deps: {
           proposalId,
           Date.now()
         )
-        void options
-          .beforeCard?.()
+        void (options.beforeCard?.() ?? Promise.resolve())
           .catch((err) =>
             console.error(
               "[submissions] beforeCard failed:",
               err instanceof Error ? err.message : String(err)
             )
           )
+          .then(deps.onQueued)
         return {
           duplicate: reserved === 0,
           proposalId,

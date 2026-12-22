@@ -40,6 +40,10 @@ export type LessLonelyToolPackDeps = {
   readonly vibeCheckNotion?: LessLonelyNotionClient
   /** Sign-up queue summary for the organizer brief. */
   readonly signUpsSection?: () => Promise<string>
+  /** Who decided a sign-up and when, or null while it is waiting. */
+  readonly signUpDone?: (pageId: string) => Promise<string | null>
+  /** Hands a sign-up back so someone else can take it. */
+  readonly signUpRelease?: (pageId: string) => Promise<string>
   readonly kanban?: FeatureRequestsKanbanClient
   /**
    * What the bot may change on the Kanban board (default `read_only`):
@@ -977,12 +981,22 @@ export function createLessLonelyToolPack(
             Boolean(q && q.length >= 3) &&
             filtered.length <= 3
 
+          // Lets Courage say who already handled someone when asked by name.
+          const decisions = new Map<string, string>()
+          if (deps.signUpDone && filtered.length <= 3) {
+            for (const s of filtered) {
+              const done = await deps.signUpDone(s.notionId)
+              if (done) decisions.set(s.notionId, done)
+            }
+          }
+
           return {
             totalMatched: filtered.length,
             submissions: filtered.map((s) => ({
               pageId: s.notionId,
               respondentName: s.respondentName || "(Untitled)",
               status: s.status ?? "Unset",
+              alreadyDecided: decisions.get(s.notionId),
               involvementTypes: s.involvementTypes,
               gatheringName: s.gatheringName || null,
               gatheringUrl: s.url,
@@ -1089,6 +1103,31 @@ export function createLessLonelyToolPack(
     )
   }
 
+  const signUpRelease = deps.signUpRelease
+  if (signUpRelease) {
+    tools.push({
+      name: "hand_back_sign_up",
+      description:
+        "Take the ⏳ off a sign-up when the person who opened it won't decide it (e.g. 'let someone else decide', 'I'm busy', 'not my area'). Changes nothing in Notion. Always call this in that case instead of only saying so.",
+      scope: "ops",
+      requiredRoles: ["admin", "organizer", "vibe_checker"],
+      parameters: {
+        type: "object",
+        properties: {
+          notionPageId: {
+            type: "string",
+            description:
+              "The sign-up's page ID, from the swipe-reply context or list_vibe_checks.",
+          },
+        },
+        required: ["notionPageId"],
+      },
+      execute: async (args: { notionPageId: string }) => ({
+        message: await signUpRelease(args.notionPageId),
+      }),
+    })
+  }
+
   if (deps.enableVibeCheckTools) {
     tools.push({
       name: "propose_vibe_check_approval",
@@ -1116,6 +1155,9 @@ export function createLessLonelyToolPack(
         required: ["applicantName"],
       },
       execute: async (args: VibeCheckApprovalPayload, ctx) => {
+        const done =
+          args.notionPageId && (await deps.signUpDone?.(args.notionPageId))
+        if (done) return { status: "already_decided", message: done }
         const targetStatus =
           args.targetStatus ?? deps.approvalStatusValue ?? "Vibe Passed"
         const proposal =

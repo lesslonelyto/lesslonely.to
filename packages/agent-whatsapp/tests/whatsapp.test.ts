@@ -38,6 +38,50 @@ describe("@agent-engine/whatsapp", () => {
     expect(verifyWahaWebhookSignature(body, null, secret)).toBe(false)
   })
 
+  test("reacts to a message it sent before a restart, using the full ID WAHA needs", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "wa-sent-"))
+    const chat = "1203630001@g.us"
+    const reacted: string[] = []
+    const openSurface = async () => {
+      const database = await openBunSqliteDatabase(join(tmpDir, "s.db"))
+      const surface = new WhatsAppSurface({
+        driver: {
+          kind: "fake",
+          getSelfJids: () => [],
+          sendText: async () => ({
+            messageId: "3EB0ABC",
+            serializedId: `true_${chat}_3EB0ABC_1@lid`,
+          }),
+          sendReaction: async (r: { targetMessageId: string }) => {
+            reacted.push(r.targetMessageId)
+          },
+        } as any,
+        outboundGuard: {
+          minJitterMs: 0,
+          maxJitterMs: 0,
+          allowedGroupJids: [chat],
+        },
+      })
+      await surface.initPersistence(database)
+      return { surface, database }
+    }
+    try {
+      const first = await openSurface()
+      await first.surface.sendMessage({ channelId: chat, text: "hi" })
+      await first.database.close()
+      const second = await openSurface()
+      await second.surface.sendReaction({
+        channelId: chat,
+        targetMessageId: "3EB0ABC",
+        emoji: "✅",
+      })
+      expect(reacted).toEqual([`true_${chat}_3EB0ABC_1@lid`])
+      await second.database.close()
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
+    }
+  })
+
   test("fails closed on empty group allowlist, blocks DMs by default, persists circuit breaker, and re-checks after jitter", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "wa-queue-"))
     const dbPath = join(tmpDir, "queue.db")

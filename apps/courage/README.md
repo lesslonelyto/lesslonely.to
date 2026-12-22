@@ -29,13 +29,17 @@ People can sign up through the Tally form or by chatting with Courage. Both save
 
 ### Checking sign-ups
 
-With `signUpQueueEnabled`, new sign-ups post nothing to the group:
+With `signUpQueueEnabled` (`packages/courage/src/sign-up-queue.ts`):
 
-- **Courage looks into each one** (`packages/courage/src/sign-up-queue.ts`): whether the link opens, whether the gathering is already on the calendar, repeat sign-ups, and anything odd in the description. It says "looks ready", "needs a look" or "could be spam", and why. A person always decides.
+- **Courage looks into each new sign-up**: whether the link opens, whether the gathering is already on the calendar, repeat sign-ups, and anything odd in the description. A person always decides.
+- **Each one gets a two-line message.** Reply "more" to open the full card with a poll. A ⏳ shows that someone has it open, and comes off if they hand it back ("let someone else decide") or after 2 hours without a decision.
+- **Once someone decides**, in the poll or in Notion, that message gets a ✅ or ❌. Asking about the same sign-up again says who decided and when.
+- **"Courage, next"** goes through everyone waiting, oldest first. **"Courage, sign-ups"** shows the count.
 - **The weekday morning brief** says how many are waiting, and when someone has waited 5 days or more. It needs `feedsEnabled`.
-- **"Courage, next"** shows one person at a time, oldest first, with a poll. **"Courage, sign-ups"** shows the count at any time.
 
-Without it, each sign-up posts its own card and poll.
+People who were already waiting when it is switched on don't get a message; they show up in the count and in "Courage, next".
+
+Without it, each sign-up posts its full card and poll.
 
 For the form, point a Tally webhook at `/webhooks/tally` and set `TALLY_WEBHOOK_SECRET`. Only expose that one path to the internet.
 

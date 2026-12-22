@@ -756,6 +756,8 @@ export const plugin: EnginePlugin = {
     const toolDeps = {
       engine: ctx.engine,
       signUpsSection: signUpQueue?.briefSection,
+      signUpDone: signUpQueue?.alreadyDone,
+      signUpRelease: signUpQueue?.release,
       postgres,
       notion,
       vibeCheckNotion,
@@ -905,7 +907,17 @@ export const plugin: EnginePlugin = {
             return
           }
 
+          const done = pageId && (await signUpQueue?.alreadyDone(pageId))
+          if (done) {
+            await ctx.surface.sendMessage({
+              channelId: channel.channelId,
+              text: done,
+            })
+            return
+          }
+
           if (action === "dismiss") {
+            if (pageId) await signUpQueue?.skipped(pageId)
             if (proposalId) {
               await ctx.engine.proposals
                 .cancel(proposalId, voter, {
@@ -950,19 +962,19 @@ export const plugin: EnginePlugin = {
                 })
                 .catch(() => {})
             }
-            const remaining = await signUpQueue
-              ?.remaining(pageId)
-              .catch(() => undefined)
+            // The tick on their message and the poll's own confirmation say it all.
+            const ticked = await signUpQueue?.markDecided(
+              pageId,
+              targetStatus,
+              voter.displayName
+            )
+            if (ticked) return
             await ctx.surface.sendMessage({
               channelId: channel.channelId,
-              text: [
+              text:
                 targetStatus === "Vibe Passed"
                   ? `✅ Marked *${applicantName}* as *Vibe Passed* in Notion (by ${voter.displayName}).`
                   : `Noted. Marked *${applicantName}* as *Vibe Failed* in Notion (by ${voter.displayName}).`,
-                remaining,
-              ]
-                .filter(Boolean)
-                .join("\n"),
             })
             return
           }
@@ -1123,7 +1135,17 @@ export const plugin: EnginePlugin = {
             surface: ctx.surface,
             channelId: submissionsChannelId!,
             notion: vibeCheckWriteMode === "full" ? vibeCheckNotion : undefined,
-            quiet: signUpQueueEnabled,
+            onQueued: signUpQueue
+              ? () =>
+                  void signUpQueue
+                    .prepare()
+                    .catch((err) =>
+                      console.error(
+                        "[sign-ups] could not post a new sign-up:",
+                        err instanceof Error ? err.message : String(err)
+                      )
+                    )
+              : undefined,
           })
         : undefined
 

@@ -13,6 +13,7 @@ let dir: string
 let engine: AgentEngine
 let queue: Awaited<ReturnType<typeof createSignUpQueue>>
 let sent: { text: string; quote?: string }[]
+let reactions: string[]
 let polls: { question: string; options: readonly string[] }[]
 let rows: GetInvolvedSubmission[]
 let modelInputs: string[]
@@ -31,7 +32,9 @@ const surface: any = {
     polls.push(p),
     { messageId: `poll_${polls.length}` }
   ),
-  sendReaction: async () => {},
+  sendReaction: async (r: { targetMessageId: string; emoji: string }) => {
+    reactions.push(`${r.targetMessageId}:${r.emoji}`)
+  },
 }
 
 const signUp = (
@@ -54,7 +57,11 @@ const signUp = (
   ...extra,
 })
 
-const say = async (text: string, sender = "wa:lid:111@lid") => {
+const say = async (
+  text: string,
+  sender = "wa:lid:111@lid",
+  replyTo?: string
+) => {
   seq += 1
   return engine.handleEvent({
     eventId: `e${seq}`,
@@ -67,6 +74,7 @@ const say = async (text: string, sender = "wa:lid:111@lid") => {
     messageId: `m${seq}`,
     text,
     mentionedBot: /^courage\b/i.test(text),
+    ...(replyTo ? { quotedBot: true, targetMessageId: replyTo } : {}),
     timestamp: clock,
   })
 }
@@ -77,13 +85,19 @@ const prepareAll = async () => {
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "queue-"))
   sent = []
+  reactions = []
   polls = []
   modelInputs = []
   modelReply = () =>
     JSON.stringify({ summary: "Free soup.", concerns: [], spam: false })
   linkState = { state: "opens", title: "Soup" }
   clock = Date.UTC(2026, 11, 22, 17)
-  rows = Array.from({ length: 15 }, (_, i) => signUp(i + 1))
+  // Signed up an hour before the queue was switched on.
+  rows = Array.from({ length: 15 }, (_, i) =>
+    signUp(i + 1, {
+      createdTime: new Date(clock - 3_600_000 + i * 1000).toISOString(),
+    })
+  )
   engine = await AgentEngine.open({
     databasePath: join(dir, "t.sqlite"),
     botName: "Courage",
@@ -99,6 +113,11 @@ beforeEach(async () => {
     modelRunner: {
       runTurn: async (req) => {
         expect(req.tools).toEqual([])
+        if (req.systemPrompt.includes("intent"))
+          return {
+            text: JSON.stringify({ intent: intents[req.userMessage] }),
+            toolCallsMade: [],
+          }
         modelInputs.push(req.userMessage)
         return { text: modelReply(req.userMessage), toolCallsMade: [] }
       },
@@ -134,7 +153,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-test("15 sign-ups at once post nothing, and the brief sums them up", async () => {
+test("turning it on never floods the group with people who were already waiting", async () => {
   modelReply = (input) =>
     input.includes("Gathering 3") && !input.includes("Gathering 13")
       ? '{"summary":"Paid course.","concerns":["Costs money"],"spam":false}'
@@ -179,7 +198,6 @@ test("next shows one person at a time, oldest first, then points back to who is 
   expect(sent[2]).toMatchObject({ quote: "out_1" })
   expect(sent[2]!.text).toContain("2 people are still waiting")
 
-  expect(await queue.remaining("page-1")).toContain("1 still waiting")
   rows = []
   await say("Courage, next")
   expect(sent[3]!.text).toContain("All caught up")
@@ -223,8 +241,103 @@ test("flags a dead link, a missing link and someone who was turned down before",
   expect(sent[1]!.text).toContain("gave no link")
 })
 
+const intents: Record<string, string> = {
+  "is this one done?": "decision",
+  approve: "decision",
+  status: "decision",
+  "I will let someone else decide": "hand_back",
+}
+const reply = (text: string, to: string) => say(text, "wa:lid:111@lid", to)
+
+test("each new sign-up gets one short line; more opens it; a decision ticks it off", async () => {
+  linkState = { state: "broken" }
+  rows = [signUp(20), signUp(21, { url: null })]
+  await prepareAll()
+  expect(polls).toEqual([])
+  expect(sent.map((m) => m.text)).toEqual([
+    "👋 *Person 20* wants to start a gathering: *Gathering 20*\n👀 Needs a look: The link doesn't open · reply *more* to open",
+    "👋 *Person 21* wants to start a gathering: *Gathering 21*\n🟢 Looks ready · reply *more* to open",
+  ])
+
+  await reply("more", "out_1")
+  expect(sent[2]).toMatchObject({ quote: "out_1" })
+  expect(sent[2]!.text).toContain("Everything they shared")
+  expect(polls).toHaveLength(1)
+  await reply("More!", "out_1")
+  expect(sent[3]).toMatchObject({ quote: "out_3" })
+  expect(sent[3]!.text).toContain("already open here (Org is on it)")
+  expect(reactions).toEqual(["out_1:⏳"])
+  expect(polls).toHaveLength(1)
+
+  // Notion's list can still say Pending for a moment.
+  expect(await queue.markDecided("page-20", "Vibe Passed", "Org")).toBe(true)
+  expect(reactions).toEqual(["out_1:⏳", "out_1:✅"])
+  for (const ask of ["more", "is this one done?", "approve"]) {
+    await reply(ask, "out_1")
+    expect(sent.at(-1)!.text).toContain(
+      "Already sorted. *Person 20* was marked *Vibe Passed* by Org on Tue, Dec 22"
+    )
+  }
+  await say("Courage, more about person 20")
+  expect(sent.at(-1)!.text).toContain("Already sorted")
+  expect(polls).toHaveLength(1)
+
+  rows = [{ ...rows[0]!, status: "Vibe Passed" }, rows[1]!]
+  clock += 3 * 60 * 60_000
+  await prepareAll()
+  expect(reactions).toHaveLength(2)
+})
+
+test("a decision made in Notion ticks the line, and going back to Pending clears it", async () => {
+  rows = [signUp(20)]
+  await prepareAll()
+  rows = [{ ...rows[0]!, status: "Vibe Failed" }]
+  await prepareAll()
+  expect(reactions).toEqual(["out_1:❌"])
+  await reply("status", "out_1")
+  expect(sent.at(-1)!.text).toContain("marked *Vibe Failed* in Notion")
+
+  rows = [{ ...rows[0]!, status: "Pending" }]
+  clock += 10 * 60_000
+  await prepareAll()
+  expect(reactions).toEqual(["out_1:❌", "out_1:"])
+  expect(await queue.alreadyDone("page-20")).toBeNull()
+})
+
+test("handing a sign-up back takes the ⏳ off, and the next person picks up the same card", async () => {
+  rows = [signUp(20)]
+  await prepareAll()
+  await reply("tell me more", "out_1")
+  await reply("I will let someone else decide", "out_2")
+  expect(sent.at(-1)!.text).toBe(
+    "No problem. *Person 20* is still open for someone else."
+  )
+  expect(reactions).toEqual(["out_1:⏳", "out_1:"])
+  await reply("more", "out_1")
+  expect(sent.at(-1)!.text).toContain("Org is on it")
+  expect(reactions.at(-1)).toBe("out_1:⏳")
+  expect(polls).toHaveLength(1)
+})
+
+test("someone who was skipped can still be opened again", async () => {
+  rows = [signUp(20)]
+  await prepareAll()
+  await reply("more", "out_1")
+  await queue.skipped("page-20")
+  expect(reactions).toEqual(["out_1:⏳", "out_1:"])
+  await say("Courage, next")
+  expect(sent.at(-1)!.text).toContain("You skipped 1 person")
+  await reply("more", "out_1")
+  expect(polls).toHaveLength(2)
+
+  // Opened but never decided: the ⏳ comes off after two hours, once.
+  clock += 2 * 60 * 60_000
+  await prepareAll()
+  expect(reactions.slice(2)).toEqual(["out_1:⏳", "out_1:"])
+})
+
 test("a sign-up the model couldn't read is read again when it is shown", async () => {
-  rows = [signUp(1)]
+  rows = [signUp(1, { createdTime: new Date(clock - 3_600_000).toISOString() })]
   const works = modelReply
   modelReply = () => "down"
   await prepareAll()
