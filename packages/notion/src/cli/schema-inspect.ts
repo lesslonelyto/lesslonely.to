@@ -10,6 +10,8 @@ import {
 } from "superstruct"
 import { NOTION_API_VERSION } from "../contract.ts"
 
+import { parseSchemaTarget, usage } from "../schema-target.ts"
+
 const databaseSchema = type({
   data_sources: array(type({ id: string(), name: string() })),
 })
@@ -19,7 +21,17 @@ const sourceSchema = type({
   properties: record(string(), type({ id: string(), type: string() })),
 })
 
-const { NOTION_TOKEN, NOTION_DATABASE_ID, NOTION_DATA_SOURCE_ID } = process.env
+const args = process.argv.slice(2)
+if (args.length === 1 && args[0] === "--help") {
+  console.log(usage)
+  process.exit(0)
+}
+const target = parseSchemaTarget(args)
+if (!target) {
+  console.error(usage)
+  process.exit(1)
+}
+const { NOTION_TOKEN } = process.env
 
 assert(NOTION_TOKEN, "Set NOTION_TOKEN in .env.local.")
 
@@ -50,17 +62,13 @@ async function retrieve(
   return response.json()
 }
 
-let dataSourceId = NOTION_DATA_SOURCE_ID
-if (!dataSourceId) {
-  assert(
-    NOTION_DATABASE_ID,
-    "Set NOTION_DATABASE_ID or NOTION_DATA_SOURCE_ID in .env.local."
-  )
-  const database = await retrieve("databases", NOTION_DATABASE_ID)
+let dataSourceId = target.id
+if (target.collection === "databases") {
+  const database = await retrieve("databases", target.id)
   validate(database, databaseSchema)
   if (database.data_sources.length !== 1) {
     console.table(database.data_sources, ["name", "id"])
-    throw new Error("Set NOTION_DATA_SOURCE_ID for the events data source.")
+    throw new Error("Choose a listed source with --data-source-id <id>.")
   }
   dataSourceId = database.data_sources[0].id
 }

@@ -4,11 +4,11 @@ This runbook covers the Vercel monorepo setup, safe promotion from PR Preview ->
 
 ## Environment Topology
 
-| Environment    | Git Source       | Vercel Target                         | Database (Neon)                                      | `NOTION_TOKEN`                                |
-| -------------- | ---------------- | ------------------------------------- | ---------------------------------------------------- | --------------------------------------------- |
-| **Preview**    | Any PR branch    | Vercel Preview                        | `lesslonely-nonprod` (`preview` branch)              | Optional Preview-only read-only token         |
-| **Staging**    | `staging` branch | Vercel Custom Environment (`staging`) | `lesslonely-nonprod` (`staging` branch)              | Read-only Notion token (scoped to Staging)    |
-| **Production** | `main` branch    | Vercel Production (`lesslonely.to`)   | `lesslonely-prod` (`main` branch — isolated project) | Read-only Notion token (scoped to Production) |
+| Environment    | Git Source       | Vercel Target                         | Database (Neon)                                      | `NOTION_TOKEN`                              |
+| -------------- | ---------------- | ------------------------------------- | ---------------------------------------------------- | ------------------------------------------- |
+| **Preview**    | Any PR branch    | Vercel Preview                        | `lesslonely-nonprod` (`preview` branch)              | Optional Preview-only read-only token       |
+| **Staging**    | `staging` branch | Vercel Custom Environment (`staging`) | `lesslonely-nonprod` (`staging` branch)              | Read-only Notion token (scoped to Staging)  |
+| **Production** | `main` branch    | Vercel Production (`lesslonely.to`)   | `lesslonely-prod` (`main` branch — isolated project) | Calendar reads and submission reads/updates |
 
 **Rule:** Never share a database between Preview, Staging, and Production. Vercel runs `bun run build && bun run prisma:migrate:deploy` (`apps/web/vercel.json`) on every deploy, so sharing a database would allow a Preview PR migration to alter Staging or Production.
 
@@ -46,7 +46,7 @@ In the Vercel dashboard (or via `vercel` CLI) for `lesslonelyto/lesslonely.to`:
      - `NOTION_TOKEN` (read-only Notion integration token)
 4. **Preview & Production Environment Variables:**
    - Ensure `Preview` and `Production` each have their own isolated `DATABASE_URL` and `DIRECT_URL`.
-   - Ensure `Production` has `NOTION_TOKEN`.
+   - Configure Production with the existing `NOTION_TOKEN` and [invitation settings](#get-involved-invitation-cutover).
 
 ### Vercel CLI Diagnostics & Redeploy
 
@@ -134,3 +134,19 @@ mise exec -- vercel schedules executions list sync-notion --user "$vercel_user_i
 ```
 
 Confirm the execution succeeded, verify an expected Notion event has `hasNotionPage = true` by UUID while the smoke fixtures have `hasNotionPage = false`, and re-fetch `/` to confirm the imported event renders. (Execution status alone does not prove writes because the advisory lock exits early if another sync is running.)
+
+## Get Involved invitation cutover
+
+The production deployment from merging into `main` replaces the direct Tally webhook. Keep Tally’s Notion integration enabled.
+
+1. Before merging, verify the existing `NOTION_TOKEN` connection can read the calendar sources and read and update Get Involved Form Submissions. Insert access is unnecessary. Confirm the [field mappings](development.md#get-involved-invitations) and the published Resend template `get-involved-follow-up` with variable `respondentName`.
+2. In Vercel Production only, leave `NOTION_WEBHOOK_SECRET` absent, including no empty placeholder. Enable system environment variables for project ID, project name, deployment ID and environment. Set these temporary variables before merging.
+   - `NOTION_WEBHOOK_SETUP_SECRET` — generate with `openssl rand -hex 32 | tr -d '\n' | pbcopy` on macOS. Save the same value for the subscription URL. Treat the URL as confidential because it can appear in request logs.
+   - `NOTION_SETUP_TEAM_ID` — the linked project's `orgId` in `.vercel/project.json`.
+   - `NOTION_SETUP_VERCEL_TOKEN` — a short-lived Vercel access token scoped to the owning team with permission to create project environment variables and deployments. Revoke it immediately after setup.
+3. Pause submissions and drain pending Tally deliveries. Reconcile any final Tally sends in Notion so later edits cannot trigger duplicate invitations. Confirm `RESEND_API_KEY` is configured. Merge into `main` and wait for production. Keep intake paused until verification succeeds.
+4. Create a [Notion webhook subscription](https://developers.notion.com/reference/webhooks) for `page.created` and `page.properties_updated` at `https://lesslonely.to/webhooks/notion/<setup-secret>`. Substitute the generated hex value. The unsigned setup POST creates an encrypted production `NOTION_WEBHOOK_SECRET` and requests a redeploy. Wait for that deployment to become ready. If creation conflicts or redeployment fails, inspect Vercel first. If the correct secret exists, redeploy manually. Retrying setup cannot overwrite it.
+5. In the linked project on a trusted Mac, copy the verification token without printing it or writing an env file. Run `vercel env run -e production -- node -e 'process.stdout.write(process.env.NOTION_WEBHOOK_SECRET)' | pbcopy`. Paste into Notion's Verify dialog, then clear the clipboard with `pbcopy < /dev/null`. If verification fails, pause and investigate the origin of the stored token.
+6. Revoke the temporary Vercel access token and remove all three temporary variables. Leave the subscription URL unchanged. Signed requests continue to work at that URL. Disconnect only the old Tally email webhook. Submit a controlled test, verify one email and both Notion fields (Invitation Sent and Invitation Email Sent At), then edit the row and confirm no duplicate. Resume intake.
+
+On a 502, check the failed stage and page ID. If the Notion update failed after Resend accepted the message, reconcile the row against Resend before the 24-hour idempotency window expires. A later edit could otherwise send again. For rollback, pause intake, reconcile pending sends, restore the previous deployment and reconnect its Tally webhook before reopening.

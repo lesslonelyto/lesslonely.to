@@ -91,3 +91,20 @@ export const NOTION_SOURCES = {
 } as const satisfies Record<string, NotionSourceContract>
 
 export type NotionSourceKey = keyof typeof NOTION_SOURCES
+
+// Operational data stays outside the calendar importer.
+export const GET_INVOLVED_FORM_SUBMISSIONS = {
+  sourceId: "437d87c5-7a36-80c5-8870-000b13b01908",
+  fields: {
+    name: ["title", "title"],
+    email: ["W%7Cmm", "email"],
+    url: ["HzCp", "url"],
+    status: ["%5DNlx", "status"],
+    sentAt: ["~xkv", "date"],
+  },
+} as const
+
+export const SCHEMA_SOURCES = {
+  ...NOTION_SOURCES,
+  get_involved_form_submissions: GET_INVOLVED_FORM_SUBMISSIONS,
+} as const

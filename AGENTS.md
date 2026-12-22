@@ -4,7 +4,7 @@
 
 Monorepo for **One Less Lonely Winter** (`lesslonely.to`), a Toronto community event calendar and related tooling. Uses Bun workspaces (`bun@1.4.5`) and Node.js (`>=22.18`, pinned to `22.23.5` in `mise.toml`):
 
-- `apps/web` (`@lesslonely/web`) — Next.js 16.5 App Router calendar site, host directory, private Vercel schedule route (`/api/sync`), and Tally/Resend follow-up webhook (`/webhooks/get-involved-form-submission`).
+- `apps/web` (`@lesslonely/web`) — Next.js 16.5 App Router calendar site, host directory, private Vercel schedule route (`/api/sync`), and Notion/Resend invitation webhook (`/webhooks/notion/<setup-secret>`).
 - `packages/db` (`@lesslonely/db`) — Prisma 7 schema, PostgreSQL migrations, generated client, and DB connection singleton.
 - `packages/notion` (`@lesslonely/notion`) — Declarative Notion schema contract, live drift validator, and one-way Notion-to-PostgreSQL importer.
 - `tooling/` — Local infrastructure helpers (e.g., Podman PostgreSQL 18.7 script).
@@ -46,7 +46,7 @@ bun run db:up                   # Start local PostgreSQL 18.7 container (auto-de
 bun run db:check                # Verify PostgreSQL connection
 bun run db:migrate:status       # Inspect migration status
 bun run db:migrate:dev          # Create and apply a local Prisma migration
-bun run notion:schema           # Inspect a single Notion database/data source
+bun run notion:schema events    # Inspect events, series, hosts, get_involved_form_submissions, --database-id <id> or --data-source-id <id>
 bun run notion:schema:check     # Validate all 3 mapped live Notion sources against contract
 bun run notion:bootstrap        # Deterministic pipeline: schema check -> migrate -> Notion sync (localhost-only by default)
 bun run notion:snapshot         # Capture sanitized (mapped-fields-only) Notion snapshot for offline replay
