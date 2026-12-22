@@ -8,11 +8,13 @@ import {
   unknown,
   create,
 } from "superstruct"
-import { INVITATION_SOURCE, NOTION_API_VERSION } from "./contract.ts"
+import {
+  GET_INVOLVED_FORM_SUBMISSIONS,
+  NOTION_API_VERSION,
+} from "./contract.ts"
 
 const page = type({
   parent: type({ data_source_id: string() }),
-  created_time: string(),
   in_trash: boolean(),
   properties: record(string(), type({ id: string(), type: string() })),
 })
@@ -37,7 +39,7 @@ export async function readSubmission(id: string, token: string) {
   const { parent } = create(raw, type({ parent: type({}) }))
   if (
     !("data_source_id" in parent) ||
-    parent.data_source_id !== INVITATION_SOURCE.sourceId
+    parent.data_source_id !== GET_INVOLVED_FORM_SUBMISSIONS.sourceId
   )
     return null
   const data = create(raw, page)
@@ -49,9 +51,8 @@ export async function readSubmission(id: string, token: string) {
       throw new Error("Unexpected submission schema")
     return create(property, record(string(), unknown()))[kind]
   }
-  const fields = INVITATION_SOURCE.fields
+  const fields = GET_INVOLVED_FORM_SUBMISSIONS.fields
   return {
-    createdAt: Date.parse(data.created_time),
     name: create(field(fields.name), array(type({ plain_text: string() })))
       .map((t) => t.plain_text)
       .join("")
@@ -65,7 +66,7 @@ export async function readSubmission(id: string, token: string) {
 }
 
 export async function markInvitationSent(id: string, token: string) {
-  const { status, sentAt } = INVITATION_SOURCE.fields
+  const { status, sentAt } = GET_INVOLVED_FORM_SUBMISSIONS.fields
   await request(id, token, {
     [status[0]]: { status: { name: "Invitation Sent" } },
     [sentAt[0]]: { date: { start: new Date().toISOString() } },

@@ -26,4 +26,7 @@ export {
   type NotionSourceSnapshot,
 } from "./snapshot.ts"
 export { dateColumns, syncNotion } from "./sync.ts"
-export { readSubmission, markInvitationSent } from "./invitations.ts"
+export {
+  readSubmission,
+  markInvitationSent,
+} from "./get-involved-form-submissions.ts"

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createHmac } from "node:crypto"
-import { handleNotionSubscription } from "./notion-subscription.ts"
+import { handleNotionWebhookEvent } from "./notion-webhook.ts"
 
 const key = "a".repeat(64)
 const secret = "secret_" + "b".repeat(43)
@@ -16,7 +16,7 @@ const env = {
   NOTION_SETUP_TEAM_ID: "team_test",
 } as const
 function setup(config: NodeJS.ProcessEnv = env, path = key, value = secret) {
-  return handleNotionSubscription(
+  return handleNotionWebhookEvent(
     new Request("https://example.org", {
       method: "POST",
       body: JSON.stringify({ verification_token: value }),
@@ -70,7 +70,7 @@ test("only production with the correct setup key may initialize once", async (t)
   const signature = createHmac("sha256", secret).update(body).digest("hex")
   assert.equal(
     (
-      await handleNotionSubscription(
+      await handleNotionWebhookEvent(
         new Request("https://example.org", {
           method: "POST",
           body,
@@ -95,4 +95,37 @@ test("failed redeploy never deletes or replaces the signing secret", async (t) =
   )
   assert.equal((await setup()).status, 502)
   assert.equal(mock.mock.callCount(), 2)
+})
+
+test("webhook rejects malformed input and ignores unrelated signed events before dispatch", async () => {
+  const configured = { ...env, NOTION_WEBHOOK_SECRET: secret }
+  async function signed(body: string, config: NodeJS.ProcessEnv = configured) {
+    const signature = createHmac("sha256", secret).update(body).digest("hex")
+    const request = new Request("https://example.org", {
+      method: "POST",
+      body,
+      headers: { "X-Notion-Signature": "sha256=" + signature },
+    })
+    return (await handleNotionWebhookEvent(request, key, config)).status
+  }
+  assert.equal(await signed("{"), 400)
+  assert.equal(await signed("{}", env), 503)
+  assert.equal(
+    await signed(JSON.stringify({ verification_token: secret })),
+    204
+  )
+  const event = {
+    type: "page.created",
+    entity: { type: "page", id: "11111111-1111-1111-1111-111111111111" },
+  }
+  assert.equal(
+    await signed(
+      JSON.stringify({
+        ...event,
+        data: { parent: { data_source_id: "other" } },
+      })
+    ),
+    204
+  )
+  assert.equal(await signed(JSON.stringify(event)), 503)
 })

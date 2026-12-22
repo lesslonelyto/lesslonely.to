@@ -12,17 +12,3 @@ export async function sendTemplate(
   )
   if (error || !data?.id) throw new Error("Resend failed")
 }
-
-export function sendInvitation(
-  apiKey: string,
-  email: string,
-  respondentName: string,
-  key: string
-) {
-  return sendTemplate(
-    apiKey,
-    email,
-    { id: "get-involved-follow-up", variables: { respondentName } },
-    key
-  )
-}

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createHmac } from "node:crypto"
-import { handleInvitationEvent } from "./invitations.ts"
+import { handleNotionWebhookEvent } from "./notion-webhook.ts"
 
 const id = "11111111-1111-1111-1111-111111111111"
 const env = {
@@ -9,7 +9,6 @@ const env = {
   NOTION_WEBHOOK_SECRET: "secret",
   NOTION_TOKEN: "test",
   RESEND_API_KEY: "test",
-  INVITATIONS_START_AT: "2026-12-01T00:00:00Z",
 } as const
 function trigger(
   type = "page.created",
@@ -20,17 +19,18 @@ function trigger(
   const signature = createHmac("sha256", valid ? "secret" : "wrong")
     .update(body)
     .digest("hex")
-  return handleInvitationEvent(
+  return handleNotionWebhookEvent(
     new Request("https://example.org", {
       method: "POST",
       body,
       headers: { "X-Notion-Signature": "sha256=" + signature },
     }),
+    "a".repeat(64),
     config
   )
 }
 
-test("signed Notion events gate sends and retry failed writes with a stable key", async (t) => {
+test("signed Notion events gate sends for older submissions by current fields and retry failed writes with a stable key", async (t) => {
   const fields = {
     name: { id: "title", type: "title", title: [{ plain_text: "Kai" }] },
     email: { id: "W%7Cmm", type: "email", email: "kai@example.org" },
@@ -44,7 +44,7 @@ test("signed Notion events gate sends and retry failed writes with a stable key"
   }
   const row = {
     in_trash: false,
-    created_time: "2026-12-02T00:00:00Z",
+    created_time: "2020-01-01T00:00:00Z",
     parent: { data_source_id: "437d87c5-7a36-80c5-8870-000b13b01908" },
     properties: fields,
   }
@@ -80,13 +80,11 @@ test("signed Notion events gate sends and retry failed writes with a stable key"
   assert.equal((await trigger(undefined, false)).status, 401)
   await trigger("page.content_updated")
   assert.equal(
-    (await trigger(undefined, true, { ...env, INVITATIONS_START_AT: "" }))
-      .status,
+    (await trigger(undefined, true, { ...env, RESEND_API_KEY: "" })).status,
     503
   )
   assert.deepEqual(calls, [])
   for (const [obj, key, value] of [
-    [row, "created_time", "2025-01-01"],
     [row.parent, "data_source_id", "other"],
     [fields.status.status, "name", "Invitation Sent"],
     [fields.email, "email", null],
