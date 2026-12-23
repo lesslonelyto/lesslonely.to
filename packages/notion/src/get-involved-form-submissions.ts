@@ -111,7 +111,86 @@ export async function hasVolunteer(id: string, token: string) {
   )
 }
 
-export async function createVolunteer(
+export class AmbiguousVolunteerError extends Error {}
+
+function phoneKey(value?: string | null) {
+  const compact = value?.replace(/[\s().-]/g, "")
+  if (!compact || !/^\+?[1-9]\d{9,14}$/.test(compact)) return null
+  if (/^\d{10}$/.test(compact)) return "1" + compact
+  return compact.replace(/^\+/, "")
+}
+
+const volunteerPage = type({
+  id: string(),
+  properties: record(string(), type({ id: string() })),
+})
+const volunteerBatch = type({
+  results: array(volunteerPage),
+  has_more: boolean(),
+  next_cursor: nullable(string()),
+})
+
+async function findVolunteer(
+  token: string,
+  person: { email: string; phone?: string }
+) {
+  const { fields, sourceId } = VOLUNTEERS
+  // Notion returns only the title by default. Property IDs are already URL-encoded.
+  const query = [fields.email, fields.phone, fields.source, fields.submission]
+    .map((id) => "filter_properties=" + id)
+    .join("&")
+  const email = person.email.trim().toLowerCase()
+  const phone = phoneKey(person.phone)
+  let cursor: string | undefined
+  let match
+  do {
+    const response = await request(
+      `data_sources/${sourceId}/query?${query}`,
+      token,
+      "POST",
+      { page_size: 100, start_cursor: cursor }
+    )
+    const batch = create(await response.json(), volunteerBatch)
+    for (const row of batch.results) {
+      const values = Object.values(row.properties)
+      const field = (id: string) => values.find((p) => p.id === id)
+      const candidateEmail = create(
+        field(fields.email),
+        type({ email: nullable(string()) })
+      ).email
+      const candidatePhone = create(
+        field(fields.phone),
+        type({ phone_number: nullable(string()) })
+      ).phone_number
+      if (
+        !(email && candidateEmail?.trim().toLowerCase() === email) &&
+        !(phone && phoneKey(candidatePhone) === phone)
+      )
+        continue
+      if (match && match.id !== row.id) throw new AmbiguousVolunteerError()
+      const { relation, has_more } = create(
+        field(fields.submission),
+        type({ relation: array(type({ id: string() })), has_more: boolean() })
+      )
+      if (has_more) throw new Error("Incomplete volunteer relations")
+      const { multi_select } = create(
+        field(fields.source),
+        type({ multi_select: array(type({ name: string() })) })
+      )
+      match = {
+        id: row.id,
+        links: relation.map(({ id }) => ({ id })),
+        sources: multi_select.map(({ name }) => ({ name })),
+      }
+    }
+    if (!batch.has_more) break
+    if (!batch.next_cursor) throw new Error("Incomplete volunteer query")
+    cursor = batch.next_cursor
+  } while (cursor)
+  return match
+}
+
+export async function linkOrCreateVolunteer(
   id: string,
   token: string,
   person: {
@@ -123,6 +202,19 @@ export async function createVolunteer(
   }
 ) {
   const { fields, labels, sourceId } = VOLUNTEERS
+  const existing = await findVolunteer(token, person)
+  if (existing) {
+    if (existing.links.some((link) => link.id === id)) return
+    if (!existing.sources.some((source) => source.name === labels.source))
+      existing.sources.push({ name: labels.source })
+    await request(`pages/${existing.id}`, token, "PATCH", {
+      properties: {
+        [fields.submission]: { relation: [...existing.links, { id }] },
+        [fields.source]: { multi_select: existing.sources },
+      },
+    })
+    return
+  }
   if (
     person.availability &&
     !labels.availability.some((label) => label === person.availability)

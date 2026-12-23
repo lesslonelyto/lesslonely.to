@@ -29,6 +29,7 @@ export { dateColumns, syncNotion } from "./sync.ts"
 export {
   readSubmission,
   hasVolunteer,
-  createVolunteer,
+  AmbiguousVolunteerError,
+  linkOrCreateVolunteer,
   markInvitationSent,
 } from "./get-involved-form-submissions.ts"

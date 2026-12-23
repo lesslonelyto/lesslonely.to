@@ -2,7 +2,8 @@ import { GET_INVOLVED_FORM_SUBMISSIONS } from "@lesslonely/notion/contract"
 import { readSupporter, submissionId } from "./tally.ts"
 import {
   hasVolunteer,
-  createVolunteer,
+  AmbiguousVolunteerError,
+  linkOrCreateVolunteer,
   readSubmission,
   markInvitationSent,
 } from "@lesslonely/notion"
@@ -18,7 +19,7 @@ async function importVolunteer(
 ) {
   if (await hasVolunteer(id, token)) return
   const supporter = await readSupporter(tallyId, key)
-  await createVolunteer(id, token, supporter)
+  await linkOrCreateVolunteer(id, token, supporter)
 }
 
 export async function handleGetInvolvedSubmission(
@@ -66,7 +67,14 @@ export async function handleGetInvolvedSubmission(
     stage = "record invitation"
     await markInvitationSent(id, token)
     return 204
-  } catch {
+  } catch (error) {
+    if (error instanceof AmbiguousVolunteerError) {
+      console.error(
+        "Multiple volunteers match this submission. Review email and phone.",
+        id
+      )
+      return 502
+    }
     console.error("Get Involved webhook failed", stage, id)
     return 502
   }

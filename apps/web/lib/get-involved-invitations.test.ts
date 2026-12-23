@@ -175,6 +175,12 @@ test("passed supporters import once from Tally, independently of Resend", async 
         return Response.json({ submission })
       }
       const body = await request.json()
+      if (request.url.includes("/query?filter_properties="))
+        return Response.json({
+          results: [],
+          has_more: false,
+          next_cursor: null,
+        })
       if (request.url.endsWith("/43ed87c5-7a36-8183-8317-000b836c4917/query")) {
         queries++
         assert.deepEqual(body.filter, {
