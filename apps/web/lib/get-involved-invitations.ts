@@ -6,6 +6,7 @@ import {
   linkOrCreateVolunteer,
   readSubmission,
   markInvitationSent,
+  markInvitationFailed,
 } from "@lesslonely/notion"
 import { sendTemplate } from "./resend.ts"
 
@@ -61,9 +62,16 @@ export async function handleGetInvolvedSubmission(
       !tallyId
     )
       return 204
-    if (!apiKey) return 503
-    stage = "send invitation"
-    await sendInvitation(apiKey, row.email, row.name, `invitation/${id}`)
+    stage = "record invitation failure"
+    if (!apiKey) {
+      await markInvitationFailed(id, token, "Resend API key is missing.")
+      return 204
+    }
+    const failure = await sendInvitation(apiKey, row.email, row.name, id)
+    if (failure) {
+      await markInvitationFailed(id, token, failure)
+      return 204
+    }
     stage = "record invitation"
     await markInvitationSent(id, token)
     return 204
@@ -84,12 +92,15 @@ function sendInvitation(
   apiKey: string,
   email: string,
   respondentName: string,
-  key: string
+  id: string
 ) {
   return sendTemplate(
     apiKey,
     email,
     { id: "get-involved-invitation-1", variables: { respondentName } },
-    key
+    `invitation/${id}`,
+    [{ name: "get_involved_invitation", value: id }]
+  ).catch(
+    () => "Resend request failed or timed out. Check delivery before retrying."
   )
 }

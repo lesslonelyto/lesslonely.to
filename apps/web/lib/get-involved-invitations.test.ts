@@ -1,3 +1,4 @@
+import { handleResendWebhook } from "./resend-webhook.ts"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createHmac } from "node:crypto"
@@ -49,6 +50,7 @@ test("signed Notion events gate sends for older submissions by current fields an
     properties: fields,
   }
   const calls: string[] = []
+  const comments: string[] = []
   let failSend = true,
     failWrite = true
   t.mock.method(
@@ -62,13 +64,30 @@ test("signed Notion events gate sends for older submissions by current fields an
         return Response.json(row)
       }
       const body = await request.json()
+      if (request.url === "https://api.notion.com/v1/comments") {
+        assert.equal(body.parent.page_id, id)
+        comments.push(body.rich_text[0].text.content)
+        return Response.json({})
+      }
       if (request.method === "POST") {
+        assert.equal(body.template.id, "get-involved-invitation-1")
+        assert.deepEqual(body.tags, [
+          { name: "get_involved_invitation", value: id },
+        ])
         assert.equal(request.headers.get("Idempotency-Key"), "invitation/" + id)
         assert.deepEqual(body.to, ["kai@example.org"])
         assert.equal(body.template.variables.respondentName, "Kai")
         return failSend
-          ? Response.json({ name: "error" }, { status: 422 })
+          ? Response.json(
+              { name: "error", message: "Invalid template" },
+              { status: 422 }
+            )
           : Response.json({ id: "email" })
+      }
+      if (body.properties["%5DNlx"].status.name === "Couldn't Reach") {
+        fields.status.status.name = "Couldn't Reach"
+        assert.equal(body.properties["~xkv"], undefined)
+        return Response.json({})
       }
       assert.equal(body.properties["%5DNlx"].status.name, "Invitation Sent")
       assert.ok(Date.parse(body.properties["~xkv"].date.start))
@@ -81,9 +100,12 @@ test("signed Notion events gate sends for older submissions by current fields an
   await trigger("page.content_updated")
   assert.equal(
     (await trigger(undefined, true, { ...env, RESEND_API_KEY: "" })).status,
-    503
+    204
   )
-  assert.deepEqual(calls, ["GET"])
+  assert.deepEqual(calls, ["GET", "PATCH", "POST"])
+  assert.match(comments[0], /key is missing/)
+  fields.status.status.name = "Not Contacted"
+  calls.length = 0
   for (const [obj, key, value] of [
     [row.parent, "data_source_id", "other"],
     [fields.status.status, "name", "Invitation Sent"],
@@ -107,14 +129,18 @@ test("signed Notion events gate sends for older submissions by current fields an
   }
   assert.ok(calls.every((method) => method === "GET"))
   calls.length = 0
-  assert.equal((await trigger()).status, 502)
-  assert.deepEqual(calls, ["GET", "POST"])
+  assert.equal((await trigger()).status, 204)
+  assert.deepEqual(calls, ["GET", "POST", "PATCH", "POST"])
+  assert.match(comments[1], /Invalid template/)
+  assert.equal(fields.status.status.name, "Couldn't Reach")
+  fields.status.status.name = "Not Contacted"
+  calls.length = 0
   failSend = false
   assert.equal((await trigger("page.properties_updated")).status, 502)
   failWrite = false
   assert.equal((await trigger()).status, 204)
   assert.equal((await trigger()).status, 204)
-  assert.deepEqual(calls.slice(2), [
+  assert.deepEqual(calls, [
     "GET",
     "POST",
     "PATCH",
@@ -123,6 +149,47 @@ test("signed Notion events gate sends for older submissions by current fields an
     "PATCH",
     "GET",
   ])
+  const timestamp = String(Math.floor(Date.now() / 1000))
+  const body = JSON.stringify({
+    type: "email.bounced",
+    data: {
+      tags: { get_involved_invitation: id },
+      to: ["kai@example.org"],
+      bounce: { message: "Mailbox missing" },
+    },
+  })
+  const signature = createHmac("sha256", "signing")
+    .update(`msg.${timestamp}.${body}`)
+    .digest("base64")
+  const bounce = (sig = signature) =>
+    handleResendWebhook(
+      new Request("https://example.org", {
+        method: "POST",
+        body,
+        headers: {
+          "svix-id": "msg",
+          "svix-timestamp": timestamp,
+          "svix-signature": "v1," + sig,
+        },
+      }),
+      {
+        ...env,
+        RESEND_WEBHOOK_SECRET:
+          "whsec_" + Buffer.from("signing").toString("base64"),
+      }
+    )
+  calls.length = 0
+  assert.equal(await bounce("invalid"), 401)
+  assert.deepEqual(calls, [])
+  fields.status.status.name = "Vibe Passed"
+  assert.equal(await bounce(), 204)
+  assert.deepEqual(calls, ["GET"])
+  fields.status.status.name = "Invitation Sent"
+  assert.equal(await bounce(), 204)
+  assert.equal(fields.status.status.name, "Couldn't Reach")
+  assert.match(comments[2], /Mailbox missing/)
+  assert.equal(await bounce(), 204)
+  assert.equal(comments.length, 3)
 })
 
 test("passed supporters import once from Tally, independently of Resend", async (t) => {

@@ -32,7 +32,7 @@ Both `apps/web/next.config.mjs`, `packages/db/prisma.config.ts`, and root CLI sc
 | `NEON_PROJECT_ID`       | `neonctl` (optional)                                                                                  | Optional; pins the Neon project for `neonctl` (or run `neonctl set-context --project-id <id>` once).                                                                                                  |
 | `TALLY_API_KEY`         | `/webhooks/notion/<setup-secret>`                                                                     | Reads completed submissions from form `o9bVDx` for volunteer imports. The Notion connection needs read and insert access to Volunteers.                                                               |
 | `NOTION_WEBHOOK_SECRET` | `/webhooks/notion/<setup-secret>`                                                                     | Notion subscription verification token for signed events.                                                                                                                                             |
-| `RESEND_API_KEY`        | `/webhooks/notion/<setup-secret>`                                                                     | Optional locally; sending-enabled Resend API key for template `get-involved-follow-up`.                                                                                                               |
+| `RESEND_API_KEY`        | `/webhooks/notion/<setup-secret>`                                                                     | Optional locally; sending-enabled Resend API key for template `get-involved-invitation-1`.                                                                                                            |
 
 ## Database Setup (Choose One)
 

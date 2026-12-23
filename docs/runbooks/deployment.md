@@ -139,7 +139,7 @@ Confirm the execution succeeded, verify an expected Notion event has `hasNotionP
 
 The production deployment from merging into `main` replaces the direct Tally webhook. Keep Tally’s Notion integration enabled.
 
-1. Before merging, verify the existing `NOTION_TOKEN` connection can read the calendar sources and read and update Get Involved Form Submissions. Grant the connection read and insert access to Volunteers and set `TALLY_API_KEY` in Vercel Production for form `o9bVDx`. Confirm the [field mappings](development.md#get-involved-invitations) and the published Resend template `get-involved-follow-up` with variable `respondentName`.
+1. Before merging, verify the existing `NOTION_TOKEN` connection can read the calendar sources and read and update Get Involved Form Submissions. Grant the connection read and insert access to Volunteers and set `TALLY_API_KEY` in Vercel Production for form `o9bVDx`. Confirm the [field mappings](development.md#get-involved-invitations) and the published Resend template `get-involved-invitation-1` with variable `respondentName`.
 2. In Vercel Production only, leave `NOTION_WEBHOOK_SECRET` absent, including no empty placeholder. Enable system environment variables for project ID, project name, deployment ID and environment. Set these temporary variables before merging.
    - `NOTION_WEBHOOK_SETUP_SECRET` — generate with `openssl rand -hex 32 | tr -d '\n' | pbcopy` on macOS. Save the same value for the subscription URL. Treat the URL as confidential because it can appear in request logs.
    - `NOTION_SETUP_TEAM_ID` — the linked project's `orgId` in `.vercel/project.json`.
@@ -150,3 +150,9 @@ The production deployment from merging into `main` replaces the direct Tally web
 6. Revoke the temporary Vercel access token and remove all three temporary variables. Leave the subscription URL unchanged. Signed requests continue to work at that URL. Disconnect only the old Tally email webhook. Submit a controlled test, verify one email and both Notion fields (Invitation Sent and Invitation Email Sent At), then edit the row and confirm no duplicate. Resume intake.
 
 On a 502, check the failed stage and page ID. If the Notion update failed after Resend accepted the message, reconcile the row against Resend before the 24-hour idempotency window expires. A later edit could otherwise send again. For rollback, pause intake, reconcile pending sends, restore the previous deployment and reconnect its Tally webhook before reopening.
+
+### Invitation delivery failures
+
+Before enabling sends, add the exact Status option `Couldn't Reach` to Get Involved Form Submissions and enable **Insert comments** on the Notion integration. In Resend, subscribe `https://lesslonely.to/webhooks/resend` to `email.bounced`, `email.failed` and `email.suppressed`. Set the endpoint signing secret as `RESEND_WEBHOOK_SECRET` in Vercel Production and redeploy. Only newly tagged invitations can be matched. Verify a controlled bounce changes Status, retains the sent timestamp and adds a page comment with the reason.
+
+Check Resend before manually resetting a failed row, especially after timeouts. The original idempotency key remains active for 24 hours. A 502 can indicate that Notion saved the status but rejected the comment. Check integration permissions and reconcile the reason manually in that case.

@@ -239,3 +239,24 @@ export async function linkOrCreateVolunteer(
     },
   })
 }
+
+export async function markInvitationFailed(
+  id: string,
+  token: string,
+  reason: string
+) {
+  const { fields, labels } = GET_INVOLVED_FORM_SUBMISSIONS
+  await request(`pages/${id}`, token, "PATCH", {
+    properties: { [fields.status[0]]: { status: { name: labels.failed } } },
+  })
+  await request("comments", token, "POST", {
+    parent: { page_id: id },
+    rich_text: [
+      {
+        text: {
+          content: `Status — ${labels.failed}. Invitation email: ${reason.slice(0, 1500)}`,
+        },
+      },
+    ],
+  })
+}

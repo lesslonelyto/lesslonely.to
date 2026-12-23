@@ -108,6 +108,7 @@ export const GET_INVOLVED_FORM_SUBMISSIONS = {
   labels: {
     initial: "Not Contacted",
     invited: "Invitation Sent",
+    failed: "Couldn't Reach",
     passed: "Vibe Passed",
     supporter: "Step up as a supporter of new or existing gatherings",
   },

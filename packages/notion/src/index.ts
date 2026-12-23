@@ -32,4 +32,5 @@ export {
   AmbiguousVolunteerError,
   linkOrCreateVolunteer,
   markInvitationSent,
+  markInvitationFailed,
 } from "./get-involved-form-submissions.ts"
