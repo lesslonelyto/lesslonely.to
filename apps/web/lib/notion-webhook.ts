@@ -10,7 +10,7 @@ import {
   pattern,
   optional,
 } from "superstruct"
-import { handleGetInvolvedInvitation } from "./get-involved-invitations.ts"
+import { handleGetInvolvedSubmission } from "./get-involved-invitations.ts"
 import { handleNotionSubscription } from "./notion-subscription.ts"
 
 const pageEvent = type({
@@ -75,5 +75,5 @@ export async function handleNotionWebhookEvent(
   if (source && source !== GET_INVOLVED_FORM_SUBMISSIONS.sourceId)
     return reply(204)
 
-  return reply(await handleGetInvolvedInvitation(event.entity.id, env))
+  return reply(await handleGetInvolvedSubmission(event.entity.id, env))
 }

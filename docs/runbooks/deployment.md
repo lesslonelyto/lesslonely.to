@@ -139,7 +139,7 @@ Confirm the execution succeeded, verify an expected Notion event has `hasNotionP
 
 The production deployment from merging into `main` replaces the direct Tally webhook. Keep Tally’s Notion integration enabled.
 
-1. Before merging, verify the existing `NOTION_TOKEN` connection can read the calendar sources and read and update Get Involved Form Submissions. Insert access is unnecessary. Confirm the [field mappings](development.md#get-involved-invitations) and the published Resend template `get-involved-follow-up` with variable `respondentName`.
+1. Before merging, verify the existing `NOTION_TOKEN` connection can read the calendar sources and read and update Get Involved Form Submissions. Grant the connection read and insert access to Volunteers and set `TALLY_API_KEY` in Vercel Production for form `o9bVDx`. Confirm the [field mappings](development.md#get-involved-invitations) and the published Resend template `get-involved-follow-up` with variable `respondentName`.
 2. In Vercel Production only, leave `NOTION_WEBHOOK_SECRET` absent, including no empty placeholder. Enable system environment variables for project ID, project name, deployment ID and environment. Set these temporary variables before merging.
    - `NOTION_WEBHOOK_SETUP_SECRET` — generate with `openssl rand -hex 32 | tr -d '\n' | pbcopy` on macOS. Save the same value for the subscription URL. Treat the URL as confidential because it can appear in request logs.
    - `NOTION_SETUP_TEAM_ID` — the linked project's `orgId` in `.vercel/project.json`.

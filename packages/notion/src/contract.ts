@@ -98,9 +98,43 @@ export const GET_INVOLVED_FORM_SUBMISSIONS = {
   fields: {
     name: ["title", "title"],
     email: ["W%7Cmm", "email"],
-    url: ["HzCp", "url"],
+    tallyUrl: ["HzCp", "url"],
+    tallyId: ["OP%3Dw", "rich_text"],
+    submittedAt: ["%3Fj%7Bz", "date"],
     status: ["%5DNlx", "status"],
     sentAt: ["~xkv", "date"],
+    involvement: ["nF%3Fw", "multi_select"],
+  },
+  labels: {
+    initial: "Not Contacted",
+    invited: "Invitation Sent",
+    passed: "Vibe Passed",
+    supporter: "Step up as a supporter of new or existing gatherings",
+  },
+} as const
+
+export const VOLUNTEERS = {
+  sourceId: "43ed87c5-7a36-8183-8317-000b836c4917",
+  fields: {
+    name: "title",
+    email: "Dv%40%3D",
+    phone: "f%3DRt",
+    source: "%3Fr%3Fs",
+    status: "iGmd",
+    submission: "%5Bdfc",
+    availability: "TDbJ",
+    notes: "An%7CA",
+  },
+  labels: {
+    source: "Tally Form",
+    initial: "Not contacted",
+    availability: [
+      "Once this winter",
+      "Once a month",
+      "A couple of times a month",
+      "Once or twice a week",
+      "Every day",
+    ],
   },
 } as const
 

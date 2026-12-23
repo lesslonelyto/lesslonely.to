@@ -34,7 +34,7 @@ test("signed Notion events gate sends for older submissions by current fields an
   const fields = {
     name: { id: "title", type: "title", title: [{ plain_text: "Kai" }] },
     email: { id: "W%7Cmm", type: "email", email: "kai@example.org" },
-    url: {
+    "Tally URL": {
       id: "HzCp",
       type: "url",
       url: "https://tally.so/forms/o9bVDx/submissions/abc/preview?ignored=true",
@@ -83,15 +83,19 @@ test("signed Notion events gate sends for older submissions by current fields an
     (await trigger(undefined, true, { ...env, RESEND_API_KEY: "" })).status,
     503
   )
-  assert.deepEqual(calls, [])
+  assert.deepEqual(calls, ["GET"])
   for (const [obj, key, value] of [
     [row.parent, "data_source_id", "other"],
     [fields.status.status, "name", "Invitation Sent"],
     [fields.email, "email", null],
     [fields.name, "title", []],
-    [fields.url, "url", "https://tally.so/forms/other/submissions/abc/preview"],
     [
-      fields.url,
+      fields["Tally URL"],
+      "url",
+      "https://tally.so/forms/other/submissions/abc/preview",
+    ],
+    [
+      fields["Tally URL"],
       "url",
       "https://example.org/forms/o9bVDx/submissions/abc/preview",
     ],
@@ -119,4 +123,100 @@ test("signed Notion events gate sends for older submissions by current fields an
     "PATCH",
     "GET",
   ])
+})
+
+test("passed supporters import once from Tally, independently of Resend", async (t) => {
+  const config = { ...env, RESEND_API_KEY: "", TALLY_API_KEY: "tally" }
+  const run = () => trigger("page.properties_updated", true, config)
+  const choices = [{ name: "Become an organizer of a new gathering" }]
+  const status = { name: "Vibe Passed" }
+  const row = {
+    in_trash: false,
+    parent: { data_source_id: "437d87c5-7a36-80c5-8870-000b13b01908" },
+    properties: {
+      title: { id: "title", type: "title", title: [] },
+      email: { id: "W%7Cmm", type: "email", email: null },
+      sent: { id: "~xkv", type: "date", date: { start: "2026-12-01" } },
+      status: { id: "%5DNlx", type: "status", status },
+      choices: { id: "nF%3Fw", type: "multi_select", multi_select: choices },
+      "Tally URL": {
+        id: "HzCp",
+        type: "url",
+        url: "https://tally.so/forms/o9bVDx/submissions/abc/preview",
+      },
+    },
+  }
+  let linked = false,
+    reads = 0,
+    writes = 0,
+    queries = 0
+  const submission = {
+    id: "abc",
+    formId: "o9bVDx",
+    isCompleted: false,
+    responses: [
+      { questionId: "r0X1OX", answer: "Kai" },
+      { questionId: "2b2yAM", answer: "kai@example.org" },
+      { questionId: "lYOdQp", answer: "+14165550123" },
+      { questionId: "QxGW71", answer: ["Once a month"] },
+      { questionId: "96ey7X", answer: "Weekends" },
+    ],
+  }
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init)
+      if (request.url === "https://api.notion.com/v1/pages/" + id)
+        return Response.json(row)
+      if (request.url === "https://api.tally.so/forms/o9bVDx/submissions/abc") {
+        reads++
+        assert.equal(request.headers.get("Authorization"), "Bearer tally")
+        return Response.json({ submission })
+      }
+      const body = await request.json()
+      if (request.url.endsWith("/43ed87c5-7a36-8183-8317-000b836c4917/query")) {
+        queries++
+        assert.deepEqual(body.filter, {
+          property: "%5Bdfc",
+          relation: { contains: id },
+        })
+        return Response.json({ results: linked ? [{}] : [] })
+      }
+      assert.equal(request.url, "https://api.notion.com/v1/pages")
+      assert.equal(request.method, "POST")
+      assert.equal(
+        body.parent.data_source_id,
+        "43ed87c5-7a36-8183-8317-000b836c4917"
+      )
+      assert.deepEqual(body.properties, {
+        title: { title: [{ text: { content: "Kai" } }] },
+        "Dv%40%3D": { email: "kai@example.org" },
+        "f%3DRt": { phone_number: "+14165550123" },
+        "%5Bdfc": { relation: [{ id }] },
+        "An%7CA": { rich_text: [{ text: { content: "Weekends" } }] },
+        TDbJ: { select: { name: "Once a month" } },
+        iGmd: { status: { name: "Not contacted" } },
+        "%3Fr%3Fs": { multi_select: [{ name: "Tally Form" }] },
+      })
+      writes++
+      linked = true
+      return Response.json({})
+    }
+  )
+  assert.equal((await run()).status, 204)
+  choices.push({ name: "Step up as a supporter of new or existing gatherings" })
+  status.name = "Vibe Failed"
+  assert.equal((await run()).status, 204)
+  status.name = "Vibe Passed"
+  assert.equal((await trigger(undefined, true, env)).status, 503)
+  assert.equal(queries, 0)
+  assert.equal((await run()).status, 502)
+  assert.equal(writes, 0)
+  submission.isCompleted = true
+  for (const result of await Promise.all([run(), run()]))
+    assert.equal(result.status, 204)
+  assert.equal((await run()).status, 204)
+  assert.equal(writes, 1)
+  assert.equal(reads, 2)
 })
