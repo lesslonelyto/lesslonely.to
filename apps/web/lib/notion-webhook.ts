@@ -1,5 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
-import { GET_INVOLVED_FORM_SUBMISSIONS } from "@lesslonely/notion/contract"
+import {
+  VOLUNTEERS,
+  GET_INVOLVED_FORM_SUBMISSIONS,
+} from "@lesslonely/notion/contract"
 import {
   is,
   object,
@@ -10,7 +13,7 @@ import {
   pattern,
   optional,
 } from "superstruct"
-import { handleGetInvolvedSubmission } from "./get-involved-invitations.ts"
+import { handleInvitation } from "./get-involved-invitations.ts"
 import { handleNotionSubscription } from "./notion-subscription.ts"
 
 const pageEvent = type({
@@ -72,8 +75,12 @@ export async function handleNotionWebhookEvent(
   }
   if (!is(event, pageEvent)) return reply(204)
   const source = event.data?.parent?.data_source_id
-  if (source && source !== GET_INVOLVED_FORM_SUBMISSIONS.sourceId)
+  if (
+    source &&
+    source !== VOLUNTEERS.sourceId &&
+    source !== GET_INVOLVED_FORM_SUBMISSIONS.sourceId
+  )
     return reply(204)
 
-  return reply(await handleGetInvolvedSubmission(event.entity.id, env))
+  return reply(await handleInvitation(event.entity.id, env))
 }

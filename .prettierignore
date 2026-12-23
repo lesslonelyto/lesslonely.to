@@ -8,3 +8,4 @@ coverage/
 /bun.lock
 **/generated/
 **/next-env.d.ts
+/.impeccable/hook.cache.json

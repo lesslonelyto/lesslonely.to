@@ -40,12 +40,17 @@ async function request(
   return response
 }
 
-export async function readSubmission(id: string, token: string) {
+export async function readInvitation(id: string, token: string) {
   const raw: unknown = await (await request(`pages/${id}`, token)).json()
+  return parseInvitation(raw)
+}
+
+function parseInvitation(raw: unknown) {
   const { parent } = create(raw, type({ parent: type({}) }))
   if (
     !("data_source_id" in parent) ||
-    parent.data_source_id !== GET_INVOLVED_FORM_SUBMISSIONS.sourceId
+    (parent.data_source_id !== VOLUNTEERS.sourceId &&
+      parent.data_source_id !== GET_INVOLVED_FORM_SUBMISSIONS.sourceId)
   )
     return null
   const data = create(raw, page)
@@ -57,17 +62,31 @@ export async function readSubmission(id: string, token: string) {
       throw new Error("Unexpected submission schema")
     return create(property, record(string(), unknown()))[kind]
   }
+  const volunteer = parent.data_source_id === VOLUNTEERS.sourceId
   const fields = GET_INVOLVED_FORM_SUBMISSIONS.fields
+  const v = VOLUNTEERS.fields
   return {
+    volunteer,
     name: create(field(fields.name), array(type({ plain_text: string() })))
       .map((t) => t.plain_text)
       .join("")
       .trim(),
-    email: create(field(fields.email), nullable(string()))?.trim(),
-    tallyUrl: create(field(fields.tallyUrl), nullable(string())),
-    status: create(field(fields.status), nullable(type({ name: string() })))
-      ?.name,
-    sentAt: field(fields.sentAt),
+    email: create(
+      field(volunteer ? [v.email, "email"] : fields.email),
+      nullable(string())
+    )?.trim(),
+    tallyUrl: volunteer
+      ? null
+      : create(field(fields.tallyUrl), nullable(string())),
+    status: create(
+      field(volunteer ? [v.status, "status"] : fields.status),
+      nullable(type({ name: string() }))
+    )?.name,
+    sentAt:
+      create(
+        field(volunteer ? [v.sentAt, "date"] : fields.sentAt),
+        nullable(type({ start: string() }))
+      )?.start ?? null,
     isSupporter() {
       return create(
         field(fields.involvement),
@@ -80,14 +99,76 @@ export async function readSubmission(id: string, token: string) {
   }
 }
 
-export async function markInvitationSent(id: string, token: string) {
-  const { status, sentAt } = GET_INVOLVED_FORM_SUBMISSIONS.fields
+function invitationSource(volunteer: boolean) {
+  const { fields, labels, sourceId } = GET_INVOLVED_FORM_SUBMISSIONS
+  return volunteer
+    ? VOLUNTEERS
+    : {
+        sourceId,
+        labels,
+        fields: {
+          status: fields.status[0],
+          sentAt: fields.sentAt[0],
+          name: fields.name[0],
+          email: fields.email[0],
+        },
+      }
+}
+
+export async function* invitationCandidates(token: string, volunteer: boolean) {
+  const { sourceId, fields, labels } = invitationSource(volunteer)
+  const tally = GET_INVOLVED_FORM_SUBMISSIONS.fields.tallyUrl[0]
+  const projection = new URLSearchParams()
+  for (const key of [
+    fields.status,
+    fields.sentAt,
+    fields.name,
+    fields.email,
+    ...(volunteer ? [] : [tally]),
+  ])
+    projection.append("filter_properties", decodeURIComponent(key))
+  const and = [
+    { property: fields.status, status: { equals: labels.initial } },
+    { property: fields.sentAt, date: { is_empty: true } },
+    { property: fields.name, title: { is_not_empty: true } },
+    ...(volunteer
+      ? []
+      : [{ property: tally, url: { contains: "/forms/o9bVDx/submissions/" } }]),
+  ]
+  let cursor: string | null = null
+  do {
+    const response = await request(
+      `data_sources/${sourceId}/query?${projection}`,
+      token,
+      "POST",
+      { filter: { and }, page_size: 100, start_cursor: cursor ?? undefined }
+    )
+    const batch = create(
+      await response.json(),
+      type({
+        results: array(type({ id: string() })),
+        next_cursor: nullable(string()),
+      })
+    )
+    for (const item of batch.results) {
+      const row = parseInvitation(item)
+      if (row && row.volunteer === volunteer) yield { id: item.id, row }
+    }
+    cursor = batch.next_cursor
+  } while (cursor)
+}
+
+export async function markInvitationSent(
+  id: string,
+  token: string,
+  volunteer: boolean,
+  start: string
+) {
+  const { fields, labels } = invitationSource(volunteer)
   await request(`pages/${id}`, token, "PATCH", {
     properties: {
-      [status[0]]: {
-        status: { name: GET_INVOLVED_FORM_SUBMISSIONS.labels.invited },
-      },
-      [sentAt[0]]: { date: { start: new Date().toISOString() } },
+      [fields.status]: { status: { name: labels.invited } },
+      [fields.sentAt]: { date: { start } },
     },
   })
 }
@@ -243,11 +324,12 @@ export async function linkOrCreateVolunteer(
 export async function markInvitationFailed(
   id: string,
   token: string,
-  reason: string
+  reason: string,
+  volunteer: boolean
 ) {
-  const { fields, labels } = GET_INVOLVED_FORM_SUBMISSIONS
+  const { fields, labels } = invitationSource(volunteer)
   await request(`pages/${id}`, token, "PATCH", {
-    properties: { [fields.status[0]]: { status: { name: labels.failed } } },
+    properties: { [fields.status]: { status: { name: labels.failed } } },
   })
   await request("comments", token, "POST", {
     parent: { page_id: id },

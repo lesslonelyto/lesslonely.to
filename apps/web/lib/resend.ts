@@ -11,6 +11,7 @@ export async function sendTemplate(
     { to: [to], template, tags },
     { idempotencyKey, signal: AbortSignal.timeout(7000) }
   )
+  if (error?.name === "concurrent_idempotent_requests") return "concurrent"
   if (error)
     return `Resend ${error.name}: ${error.message || "send failed"}`.replaceAll(
       apiKey,

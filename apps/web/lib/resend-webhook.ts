@@ -1,6 +1,9 @@
 import { Resend } from "resend"
-import { markInvitationFailed, readSubmission } from "@lesslonely/notion"
-import { GET_INVOLVED_FORM_SUBMISSIONS } from "@lesslonely/notion/contract"
+import { markInvitationFailed, readInvitation } from "@lesslonely/notion"
+import {
+  VOLUNTEERS,
+  GET_INVOLVED_FORM_SUBMISSIONS,
+} from "@lesslonely/notion/contract"
 
 export async function handleResendWebhook(
   request: Request,
@@ -32,31 +35,46 @@ export async function handleResendWebhook(
     event.type !== "email.suppressed"
   )
     return 204
-  const id = event.data.tags?.get_involved_invitation
+  const volunteer = !!event.data.tags?.volunteer_invitation
+  const id =
+    event.data.tags?.volunteer_invitation ??
+    event.data.tags?.get_involved_invitation
   if (!id || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))
     return 204
   try {
-    const row = await readSubmission(id, token)
+    const row = await readInvitation(id, token)
     if (
       !row ||
+      row.volunteer !== volunteer ||
       !row.email ||
       !event.data.to.some((to) => to.toLowerCase() === row.email?.toLowerCase())
     )
       return 204
-    const { labels } = GET_INVOLVED_FORM_SUBMISSIONS
+    const { labels } = volunteer ? VOLUNTEERS : GET_INVOLVED_FORM_SUBMISSIONS
     // A fast failure can arrive before the sender finishes its Notion update.
     if (row.status === labels.initial) return 503
-    if (row.status !== labels.invited) return 204
+    if (
+      !row.sentAt ||
+      row.status !== labels.invited ||
+      Date.parse(event.data.created_at) <
+        Math.floor(Date.parse(row.sentAt) / 60000) * 60000
+    )
+      return 204
     const reason =
       event.type === "email.bounced"
         ? event.data.bounce.message
         : event.type === "email.failed"
           ? event.data.failed.reason
           : event.data.suppressed.message
-    await markInvitationFailed(id, token, `${event.type} — ${reason}`)
+    await markInvitationFailed(
+      id,
+      token,
+      `${event.type} — ${reason}`,
+      volunteer
+    )
     return 204
   } catch {
-    console.error("Get Involved delivery update failed", id)
+    console.error("Invitation delivery update failed", id)
     return 502
   }
 }

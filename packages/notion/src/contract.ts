@@ -106,10 +106,10 @@ export const GET_INVOLVED_FORM_SUBMISSIONS = {
     involvement: ["nF%3Fw", "multi_select"],
   },
   labels: {
-    initial: "Not Contacted",
-    invited: "Invitation Sent",
-    failed: "Couldn't Reach",
-    passed: "Vibe Passed",
+    initial: "Not contacted",
+    invited: "Invitation sent",
+    failed: "Couldn't contact",
+    passed: "Vibe passed",
     supporter: "Step up as a supporter of new or existing gatherings",
   },
 } as const
@@ -122,12 +122,15 @@ export const VOLUNTEERS = {
     phone: "f%3DRt",
     source: "%3Fr%3Fs",
     status: "iGmd",
+    sentAt: "axZh",
     submission: "%5Bdfc",
     availability: "TDbJ",
     notes: "An%7CA",
   },
   labels: {
     source: "Tally Form",
+    invited: "Invited to WhatsApp group",
+    failed: "Couldn't contact",
     initial: "Not contacted",
     availability: [
       "Once this winter",

@@ -27,7 +27,8 @@ export {
 } from "./snapshot.ts"
 export { dateColumns, syncNotion } from "./sync.ts"
 export {
-  readSubmission,
+  readInvitation,
+  invitationCandidates,
   hasVolunteer,
   AmbiguousVolunteerError,
   linkOrCreateVolunteer,

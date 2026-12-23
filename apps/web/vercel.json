@@ -3,13 +3,29 @@
   "buildCommand": "bun run build && bun run prisma:migrate:deploy",
   "functions": {
     "app/api/sync/route.ts": {
-      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
+    "app/api/invitations/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   },
   "schedules": {
     "sync-notion": {
       "schedule": "0 * * * *",
       "function": "api/sync",
+      "timezone": "UTC"
+    },
+    "invitations": {
+      "schedule": "15 * * * *",
+      "function": "api/invitations",
       "timezone": "UTC"
     }
   }
