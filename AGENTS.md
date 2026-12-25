@@ -7,6 +7,7 @@ Monorepo for **One Less Lonely Winter** (`lesslonely.to`), a Toronto community e
 - `apps/web` (`@lesslonely/web`) — Next.js 16.5 App Router calendar site, host directory, private Vercel schedule routes (`/api/sync` and `/api/invitations`), and Notion/Resend invitation webhook (`/webhooks/notion/<setup-secret>`).
 - `packages/db` (`@lesslonely/db`) — Prisma 7 schema, PostgreSQL migrations, generated client, and DB connection singleton.
 - `packages/notion` (`@lesslonely/notion`) — Declarative Notion schema contract, live drift validator, and one-way Notion-to-PostgreSQL importer.
+- `packages/luma` (`@lesslonely/luma`) — Reviewed Luma-to-Notion updates: reads the public Luma calendar, plans changes, and writes them only after approval.
 - `tooling/` — Local infrastructure helpers (e.g., Podman PostgreSQL 18.7 script).
 - `docs/` — Architecture, design language, quality gates, runbooks, ADRs, learning guides, specs, and plans.
 

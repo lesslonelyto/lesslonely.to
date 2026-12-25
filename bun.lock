@@ -67,6 +67,18 @@
         "typescript": "^5",
       },
     },
+    "packages/luma": {
+      "name": "@lesslonely/luma",
+      "version": "0.0.1",
+      "dependencies": {
+        "@lesslonely/notion": "workspace:*",
+        "superstruct": "^2.0.2",
+      },
+      "devDependencies": {
+        "@types/node": "24.19.4",
+        "typescript": "^5",
+      },
+    },
     "packages/notion": {
       "name": "@lesslonely/notion",
       "version": "0.0.1",
@@ -272,6 +284,8 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@lesslonely/db": ["@lesslonely/db@workspace:packages/db"],
+
+    "@lesslonely/luma": ["@lesslonely/luma@workspace:packages/luma"],
 
     "@lesslonely/notion": ["@lesslonely/notion@workspace:packages/notion"],
 
