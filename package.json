@@ -34,7 +34,8 @@
     "doctor": "node tooling/doctor.mjs",
     "deploy:preview": "vercel deploy --environment preview --scope lesslonelyto",
     "deploy:prod": "vercel deploy --prod --scope lesslonelyto --yes",
-    "check:all": "bun run format:check && bun run lint && bun run db:validate && bun run typecheck && bun run test"
+    "test:tooling": "node --test 'tooling/**/*.test.mjs'",
+    "check:all": "bun run format:check && bun run lint && bun run db:validate && bun run typecheck && bun run test && bun run test:tooling"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

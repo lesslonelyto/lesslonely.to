@@ -14,8 +14,34 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Find Affected Workspaces
+    runs-on: ubuntu-latest
+    outputs:
+      workspaces: ${{ steps.affected.outputs.workspaces }}
+      web: ${{ steps.affected.outputs.web }}
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compare with the base commit
+        id: affected
+        env:
+          # Pull requests check out a merge commit, so its diff from the base
+          # branch is exactly what the pull request changes.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node tooling/affected.mjs --base "$BASE_SHA"
+
   quality:
     name: Format, Lint, Typecheck & Test
+    needs: changes
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -43,14 +69,26 @@ jobs:
       - name: Validate Prisma schema
         run: bun run db:validate
 
-      - name: Typecheck
-        run: bun run typecheck
+      - name: Test repository tooling
+        run: bun run test:tooling
 
-      - name: Run tests (unit, Notion contract & design guardrails)
-        run: bun run test
+      - name: Typecheck and test affected workspaces
+        if: needs.changes.outputs.workspaces != ''
+        env:
+          WORKSPACES: ${{ needs.changes.outputs.workspaces }}
+        run: |
+          bun run db:generate
+          for workspace in $WORKSPACES; do
+            echo "::group::$workspace"
+            bun --filter "$workspace" typecheck
+            bun --filter "$workspace" test
+            echo "::endgroup::"
+          done
 
   build:
     name: Production Build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -95,3 +133,18 @@ jobs:
               exit 1
             fi
           fi
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, quality, build, prisma-migration-check]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any job failed (skipped jobs are fine)
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac

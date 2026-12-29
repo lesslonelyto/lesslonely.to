@@ -31,12 +31,9 @@ In the Vercel dashboard (or via `vercel` CLI) for `lesslonelyto/lesslonely.to`:
    ```
    - Vercel installs from the monorepo root `bun.lock`, uses `apps/web/vercel.json` automatically (`bun run build && bun run prisma:migrate:deploy`), and resolves workspace dependencies (`@lesslonely/db`, `@lesslonely/notion`).
    - If `Root Directory` is left at `.` (repo root), Production builds fail with `[NEXT_NO_VERSION] No Next.js version detected`.
-2. **Ignored Build Step (`commandForIgnoringBuildStep`):**
-   - While Preview environment variables are not yet configured (all 5 runtime env vars currently target `production` only), Vercel uses `test "$VERCEL_ENV" = preview` so PR builds report `Canceled by Ignored Build Step` instead of failing on missing `DATABASE_URL` or touching Production.
-   - Once Preview/Staging Neon DB credentials are configured on Vercel, re-enable Preview builds:
-     ```sh
-     vercel project update lesslonely.to --scope lesslonelyto --auto-detect ignore-command
-     ```
+2. **Ignored Build Step (`ignoreCommand` in `apps/web/vercel.json`, which overrides the dashboard setting):**
+   - **Previews are skipped** (`test "$VERCEL_ENV" = preview`) while Preview environment variables are not configured (all 5 runtime env vars currently target `production` only). Without them the migration step fails, which is what a preview build of this repository did when this check was missing. Once the `lesslonely-nonprod` Neon project and Preview variables exist, remove that first part of the command.
+   - **Production builds run only when `@lesslonely/web` is affected**, using `tooling/affected.mjs`. See [Affected-Only Builds](../quality/gates.md#affected-only-builds).
 3. **Settings -> Environments -> Create Custom Environment (`staging`):**
    - Connect branch: `staging`.
    - Assign a dedicated domain (e.g., `staging.lesslonely.to` or Vercel-assigned staging domain).

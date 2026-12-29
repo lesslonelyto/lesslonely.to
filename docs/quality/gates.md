@@ -15,6 +15,8 @@ bun run test           # Node native test runner: unit tests, Notion contract te
 bun run build          # Prisma generate + Next.js production build
 ```
 
+CI and Vercel only typecheck, test and build the workspaces a change affects (see [Affected-Only Builds](#affected-only-builds)). The commands above always cover the whole repository.
+
 All commands above run **100% offline** with disposable mocks/fixtures and require zero external credentials.
 
 ## Active Type Gate
@@ -37,11 +39,21 @@ Because `lesslonelyto/lesslonely.to` is a public repository, GitHub Actions runs
 
 ### `.github/workflows/ci.yml` (runs on PRs and pushes to `staging` and `main`)
 
-| Job                                                 | What It Verifies                                                                                                                         |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `Format, Lint, Typecheck & Test` (`quality`)        | `bun install --frozen-lockfile`, `format:check`, `lint`, `db:validate`, `typecheck`, `test` (unit + Notion contract + design guardrails) |
-| `Production Build` (`build`)                        | Full `bun run build` (`@lesslonely/db` generate + `@lesslonely/web` Next.js production build)                                            |
-| `Prisma Migration Guard` (`prisma-migration-check`) | Fails PRs that edit `packages/db/prisma/schema.prisma` without adding a migration under `packages/db/prisma/migrations/`                 |
+| Job                                                 | What It Verifies                                                                                                                                 |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Find Affected Workspaces` (`changes`)              | Runs `tooling/affected.mjs` to list the workspaces the change touches                                                                            |
+| `Format, Lint, Typecheck & Test` (`quality`)        | Always: `bun install --frozen-lockfile`, `format:check`, `lint`, `db:validate`, `test:tooling`. Affected workspaces only: `typecheck` and `test` |
+| `Production Build` (`build`)                        | Full `bun run build`, only when `@lesslonely/web` is affected                                                                                    |
+| `Prisma Migration Guard` (`prisma-migration-check`) | Fails PRs that edit `packages/db/prisma/schema.prisma` without adding a migration under `packages/db/prisma/migrations/`                         |
+| `CI Gate` (`ci-gate`)                               | Fails if any job above failed or was cancelled; skipped jobs pass. Use this one as the required check in branch protection                       |
+
+### Affected-Only Builds
+
+`tooling/affected.mjs` compares a change with its base commit. A workspace is affected when its own files change, or when a workspace it depends on (from `package.json`) is affected. New workspaces need no extra setup beyond `typecheck` and `test` scripts.
+
+- **Root files such as `package.json`, `bun.lock` and `tsconfig.base.json` affect everything.** So does any root file the script does not recognize, or a base commit it cannot find.
+- **Docs affect no workspace.** Markdown inside a workspace counts as part of that workspace.
+- **Vercel** runs the same script through `ignoreCommand` in `apps/web/vercel.json`, so changes that cannot affect the website do not redeploy it.
 
 ### `.github/workflows/notion-schema-check.yml` (schedule every 6h + manual + relevant PRs)
 
