@@ -19,6 +19,8 @@ export type LessLonelyFeedsOptions = {
   readonly postgres?: LessLonelyPostgresClient
   readonly notion?: LessLonelyNotionClient
   readonly vibeCheckNotion?: LessLonelyNotionClient
+  /** Replaces the plain count of pending vibe checks. */
+  readonly signUpsSection?: () => Promise<string>
 }
 
 type DigestEvent = {
@@ -151,12 +153,16 @@ export async function buildMorningOrganizerBrief(options: {
   readonly postgres?: LessLonelyPostgresClient
   readonly notion?: LessLonelyNotionClient
   readonly vibeCheckNotion?: LessLonelyNotionClient
+  /** Replaces the plain count of pending vibe checks. */
+  readonly signUpsSection?: () => Promise<string>
   readonly now?: Date
 }): Promise<string> {
   const now = options.now ?? new Date()
   const dayStart = startOfTorontoDay(now)
   const weekEnd = new Date(dayStart.getTime() + 7 * 24 * 60 * 60_000)
-  const vcClient = options.vibeCheckNotion ?? options.notion
+  const vcClient = options.signUpsSection
+    ? undefined
+    : (options.vibeCheckNotion ?? options.notion)
 
   const [pendingProposals, upcomingAll, pendingVibeChecks] = await Promise.all([
     options.engine.proposals.listPending(options.opsChannelId),
@@ -204,11 +210,22 @@ export async function buildMorningOrganizerBrief(options: {
         : `Pending vibe checks: ${pendingVibeChecks.length}`
     )
   }
-  if (pendingProposals.length === 0 && pendingVibeChecks === null) {
+  if (
+    pendingProposals.length === 0 &&
+    pendingVibeChecks === null &&
+    !options.signUpsSection
+  ) {
     queueLines.push("Nothing waiting for approval right now.")
   }
   if (queueLines.length > 0) {
     blocks.push(queueLines.join("\n"))
+  }
+  if (options.signUpsSection) {
+    blocks.push(
+      await options
+        .signUpsSection()
+        .catch(() => "*Sign-ups*: I couldn't reach Notion just now.")
+    )
   }
 
   if (next7Days.length > 0) {
@@ -329,6 +346,7 @@ export function registerLessLonelyFeeds(options: LessLonelyFeedsOptions): void {
     postgres,
     notion,
     vibeCheckNotion,
+    signUpsSection,
   } = options
 
   engine.scheduler.register({
@@ -345,6 +363,7 @@ export function registerLessLonelyFeeds(options: LessLonelyFeedsOptions): void {
         postgres,
         notion,
         vibeCheckNotion,
+        signUpsSection,
       })
       await surface.sendMessage({ channelId: opsChannelId, text })
     },

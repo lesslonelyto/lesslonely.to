@@ -1,3 +1,4 @@
+import type { SqliteDatabase } from "@agent-engine/core"
 import {
   containsCredential,
   redactSecrets,
@@ -60,6 +61,7 @@ type IndexedMsg = {
 }
 
 const MAX_TRACKED_MSG_IDS = 2_000
+const SENT_ID_RETENTION_MS = 90 * 24 * 60 * 60_000
 const MAX_QUOTED_THREAD_DEPTH = 4
 
 /**
@@ -74,6 +76,7 @@ export class WhatsAppSurface implements SurfaceAdapter {
   readonly queue: SafeOutboundQueue
 
   private readonly driver: WhatsAppDriver
+  private database?: SqliteDatabase
   private readonly triggerPatterns: readonly RegExp[]
   private readonly recentHistorySize: number
   private readonly maxEventAgeMs: number
@@ -119,6 +122,42 @@ export class WhatsAppSurface implements SurfaceAdapter {
           "i"
         )
     )
+  }
+
+  /**
+   * Remembers sent messages across restarts. WAHA needs a message's full ID to react to, quote or edit it, and the
+   * engine only stores the bare one.
+   */
+  async initPersistence(database: SqliteDatabase): Promise<void> {
+    await database.exec(`
+      CREATE TABLE IF NOT EXISTS whatsapp_sent_ids (
+        chat_jid TEXT NOT NULL,
+        stanza_id TEXT NOT NULL,
+        serialized_id TEXT NOT NULL,
+        sent_at INTEGER NOT NULL,
+        PRIMARY KEY (chat_jid, stanza_id)
+      ) STRICT;
+    `)
+    await database.run(
+      "DELETE FROM whatsapp_sent_ids WHERE sent_at < ?",
+      this.now() - SENT_ID_RETENTION_MS
+    )
+    const rows = await database.all<{
+      chat_jid: string
+      stanza_id: string
+      serialized_id: string
+    }>(
+      "SELECT chat_jid, stanza_id, serialized_id FROM whatsapp_sent_ids ORDER BY sent_at DESC LIMIT ?",
+      MAX_TRACKED_MSG_IDS
+    )
+    for (const row of rows.reverse()) {
+      this.sentMessageIds.add(row.stanza_id)
+      this.serializedIds.set(
+        `${row.chat_jid}:${row.stanza_id}`,
+        row.serialized_id
+      )
+    }
+    this.database = database
   }
 
   private withReplyPrefix(text: string): string {
@@ -181,6 +220,15 @@ export class WhatsAppSurface implements SurfaceAdapter {
         `${normalizeWhatsAppJid(chatJid)}:${stanzaId}`,
         serializedId
       )
+      void this.database
+        ?.run(
+          "INSERT OR REPLACE INTO whatsapp_sent_ids (chat_jid, stanza_id, serialized_id, sent_at) VALUES (?, ?, ?, ?)",
+          normalizeWhatsAppJid(chatJid),
+          stanzaId,
+          serializedId,
+          this.now()
+        )
+        .catch(() => {})
     }
     if (this.sentMessageIds.size > MAX_TRACKED_MSG_IDS) {
       const oldest = this.sentMessageIds.values().next().value

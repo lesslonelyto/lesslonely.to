@@ -39,6 +39,7 @@
         "vibeCheckReadEnabled": false,
         "publicEventsEnabled": false,
         "schemaCheckEnabled": false,
+        "signUpQueueEnabled": false,
         "intake": {
           "enabled": false,
           "channelIds": []

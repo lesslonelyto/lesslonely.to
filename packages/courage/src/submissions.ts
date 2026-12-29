@@ -53,13 +53,19 @@ export function isSandboxClient(
 }
 
 /** Keeps applicant text on one line and stops it from adding its own WhatsApp formatting to the card. */
-const plain = (text: string, max: number) => {
+export const plain = (text: string, max: number) => {
   const flat = text
     .replace(/[*_~`]/g, "")
     .replace(/\s+/g, " ")
     .trim()
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat
 }
+
+/** People sometimes type their number or email into a description. Those stay in Notion. */
+export const hideContacts = (text: string) =>
+  text
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[phone]")
 
 export function buildSubmissionCard(
   input: InvolvementSubmission,
@@ -79,9 +85,9 @@ export function buildSubmissionCard(
     .join(" · ")
   const lines = [
     input.gatheringName
-      ? `Gathering: *${plain(input.gatheringName, 120)}*`
+      ? `Gathering: *${plain(hideContacts(input.gatheringName), 120)}*`
       : null,
-    d.about ? `About: ${plain(d.about, 200)}` : null,
+    d.about ? `About: ${plain(hideContacts(d.about), 200)}` : null,
     when ? `When: ${when}` : null,
     input.involvementTypes.length > 0
       ? `Looking to: ${input.involvementTypes.join(", ")}`
@@ -109,6 +115,8 @@ export async function createSubmissionDispatcher(deps: {
   readonly channelId: string
   /** Set only when writing rows is allowed. The live database is refused here and in the client. */
   readonly notion?: LessLonelyNotionClient
+  /** Leaves posting to the sign-up queue, and tells it when someone new was saved. */
+  readonly onQueued?: () => void
 }): Promise<{
   find(submissionId: string): Promise<string | undefined>
   submit(
@@ -152,7 +160,7 @@ export async function createSubmissionDispatcher(deps: {
         notionUrl,
         hasPoll
           ? undefined
-          : "Once you've met them on Google Meet, tap 👍 to mark them *Vibe Passed* (or 👎 to pass)."
+          : "Tap 👍 to mark them *Vibe Passed* (or 👎 to pass)."
       ),
     })
     await deps.engine.interactive.bindMessageContext({
@@ -220,14 +228,38 @@ export async function createSubmissionDispatcher(deps: {
             details: input.details,
           })
         } catch (err) {
-          if (options.requireNotion) throw err
+          // Without a card, Notion is the only place anyone would see this sign-up.
+          if (options.requireNotion || deps.onQueued) throw err
           console.error(
             "[submissions] failed to save sandbox Notion row:",
             err instanceof Error ? err.message : String(err)
           )
         }
-      } else if (options.requireNotion) {
+      } else if (options.requireNotion || deps.onQueued) {
         throw new Error("No sandbox sign-ups database is configured.")
+      }
+
+      if (deps.onQueued) {
+        const proposalId = `queue:${created!.pageId}`
+        const reserved = await db.runCounted(
+          "INSERT OR IGNORE INTO lesslonely_tally_submissions (submission_id, proposal_id, received_at) VALUES (?, ?, ?)",
+          input.submissionId,
+          proposalId,
+          Date.now()
+        )
+        void (options.beforeCard?.() ?? Promise.resolve())
+          .catch((err) =>
+            console.error(
+              "[submissions] beforeCard failed:",
+              err instanceof Error ? err.message : String(err)
+            )
+          )
+          .then(deps.onQueued)
+        return {
+          duplicate: reserved === 0,
+          proposalId,
+          notionPageId: created!.pageId,
+        }
       }
 
       const proposal =

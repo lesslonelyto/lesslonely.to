@@ -144,7 +144,7 @@ describe("get involved chat", () => {
     expect(summary).not.toContain("Can support")
     expect(submitted).toEqual([])
 
-    expect((await send("yes")).last).toContain("reply within a week")
+    expect((await send("go")).last).toContain("reply within a week")
     expect(submitted).toHaveLength(1)
     expect(submitted[0]).toMatchObject({
       name: "Sam Lee",

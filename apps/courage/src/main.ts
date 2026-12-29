@@ -293,6 +293,7 @@ async function main() {
 
   // Restore any persisted circuit-breaker pause state from SQLite
   await surface.queue.initPersistence(engine.database)
+  await surface.initPersistence(engine.database)
 
   // Optional persistent headless Chrome CDP toolpack (reuses one login profile across sessions)
   const chromeCdpUrl = process.env.CHROME_CDP_URL?.trim()
